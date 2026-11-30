@@ -102,3 +102,21 @@ describe("reference date in the instructions (task 3.1)", () => {
     assert.ok(!instructions.includes("{referenceDate}"));
   });
 });
+
+describe("user-facing text rules in the instructions", () => {
+  const instructions = buildMarketDataInstructions(new Date("2025-01-31T21:00:00Z"));
+
+  it("asks for summary and reasons in the question's language", () => {
+    assert.match(instructions, /`summary` and every `reason` in `unavailable` in the same language as the user's question/);
+  });
+
+  it("forbids tool names and error codes in user-facing text", () => {
+    assert.match(instructions, /Never mention tool names, error codes, or field names/);
+  });
+
+  it("rounds only the summary, not dataPoints values", () => {
+    assert.match(instructions, /2 decimals for prices and ratios/);
+    assert.match(instructions, /in `dataPoints` the value stays exact/);
+    assert.match(instructions, /`value`: the number exactly as the tool returned it, without rounding/);
+  });
+});

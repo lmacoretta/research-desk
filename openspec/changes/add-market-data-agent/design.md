@@ -47,10 +47,17 @@ lib/
     ui-message.ts                # MarketDataUIMessage (InferAgentUIMessage + parte data-answer)
     verify-sources.ts            # cruza dataPoints con las llamadas reales
   observability/tracing.ts       # LangfuseSpanProcessor (máscara) + registerTelemetry; lo usan instrumentation.ts y scripts/eval.ts
+components/
+  ui/                            # primitivas de shadcn (button, textarea, collapsible, trace), generadas por el CLI
+  utils.ts                       # cn() de shadcn; fuera de lib/ porque lib/ es solo servidor
 app/
   api/agents/market-data/route.ts
-  page.tsx                       # UI de chat (reemplaza la página por defecto)
-  _components/…                  # ChatPanel, ToolCallCard, FinalAnswer (client)
+  page.tsx                       # renderiza MarketDataDesk (reemplaza la página por defecto)
+  _components/
+    section.tsx                  # contenedor de sección: encabezado (ícono + MAYÚSCULAS gris) y tarjeta blanca
+    agent-trace/                 # AgentTrace reutilizable: grupos de pasos por agente; no conoce herramientas
+    market-data/                 # MarketDataDesk (useChat), QuestionForm, AnswerCard,
+                                 # describe-step.ts (mapa de textos por herramienta), client-schemas.ts
 instrumentation.ts
 evals/
   fixtures/finnhub/{quote,candle,metric}/<TICKER>.json
@@ -81,7 +88,7 @@ Todo lo que está bajo `lib/` empieza con `import "server-only"`. **Alternativa 
 
 **Input inválido: sin revalidación en `execute`.** Si el modelo manda un input que falla `inputSchema`, el AI SDK no llama a `execute`: marca la llamada como inválida (`invalid: true`, `dynamic: true`) y le devuelve al modelo un `tool-error` con el mensaje de validación. Ese mensaje solo contiene el input que mandó el propio modelo y los issues de zod, sin datos sensibles, y lo ayuda a corregirse en el paso siguiente. Por eso `execute` no revalida.
 
-Hacia el cliente, el SDK emite ese caso como chunks `tool-input-error` y `tool-output-error` con `errorText`. El endpoint (Decisión 7) reemplaza ese `errorText` antes de enviarlo. Para eso valida el `input` del chunk con el `inputSchema` de la herramienta y lo mapea con `toolErrorFromInputIssues`: `INVALID_TICKER` si el problema está en el ticker, `INVALID_INPUT` si no. El `errorText` pasa a ser `JSON.stringify({ code, message })`, con el mensaje fijo de `toolError`. El `tool-output-error` con el mismo `toolCallId` recibe el mismo texto, y cualquier otro `tool-output-error` recibe `UPSTREAM_UNAVAILABLE`. La UI (Decisión 8) muestra la tarjeta en estado `error` con ese código y mensaje.
+Hacia el cliente, el SDK emite ese caso como chunks `tool-input-error` y `tool-output-error` con `errorText`. El endpoint (Decisión 7) reemplaza ese `errorText` antes de enviarlo. Para eso valida el `input` del chunk con el `inputSchema` de la herramienta y lo mapea con `toolErrorFromInputIssues`: `INVALID_TICKER` si el problema está en el ticker, `INVALID_INPUT` si no. El `errorText` pasa a ser `JSON.stringify({ code, message })`, con el mensaje fijo de `toolError`. El `tool-output-error` con el mismo `toolCallId` recibe el mismo texto, y cualquier otro `tool-output-error` recibe `UPSTREAM_UNAVAILABLE`. La UI (Decisión 8) muestra el paso en estado `error`; el código y el mensaje se ven al expandirlo.
 
 **Alternativa descartada:** lanzar excepciones y dejar que el SDK las serialice; el mensaje crudo podría filtrar detalles internos al modelo y al cliente.
 
@@ -97,6 +104,8 @@ El skill `ai-sdk` recomienda usar la abstracción de agente del SDK (`ToolLoopAg
 - **Un solo camino de ejecución:** `runMarketDataAgent` usa `agent.stream()` y devuelve `{ stream, completion }`. El route handler reenvía `stream`; las evals solo esperan `completion` (las promesas del resultado consumen el stream por su cuenta). Así no hace falta un camino aparte con `agent.generate()`.
 - **Tipos de UI:** `ui-message.ts` define `MarketDataUIMessage` a partir de `InferAgentUIMessage<typeof agent>` más la parte `data-answer`, y el cliente lo usa en `useChat<MarketDataUIMessage>()` para tener tipadas las partes `tool-*`.
 - **Fecha de referencia:** las `instructions` incluyen la fecha actual (o una fija en modo eval) para que el modelo resuelva "ayer" y "el último mes" sin adivinar.
+- **Textos para el usuario:** `summary` y cada `reason` de `unavailable` van en el idioma de la pregunta y en términos del usuario, sin nombres de herramientas, códigos de error ni nombres de campos (por ejemplo, "solo hay métricas TTM"). La UI los muestra tal cual, así que un `reason` en otro idioma o con `NOT_FOUND` llega a la pantalla. El motivo fijo que agrega el servidor (`"no verificado"`, Decisión 6) no pasa por el modelo y queda en español.
+- **Números en el texto:** el `summary` redondea para lectura (2 decimales en precios y ratios). En `dataPoints`, `value` sigue siendo el número exacto de la herramienta; el redondeo para mostrarlo lo hace la UI (`format.ts`).
 - **Alternativa considerada:** una herramienta final `submitAnswer` con el esquema como input y `toolChoice: "required"`. Queda como plan B si `Output.object` combinado con tools no se comporta bien con los modelos del gateway; las specs no cambian.
 
 ### 6. Procedencia verificada por el servidor
@@ -133,14 +142,39 @@ El modelo nunca escribe la procedencia, así que no la puede inventar.
 
 ### 8. UI
 
-`app/page.tsx` renderiza un componente cliente que usa `useChat<MarketDataUIMessage>()` de `@ai-sdk/react` con `DefaultChatTransport` hacia el endpoint (el tipo se importa con `import type`, así que no arrastra código de servidor al cliente). Como `useChat` es de las APIs que más cambian entre versiones, sus opciones se verifican contra la documentación incluida en `node_modules/@ai-sdk/react`. Con `prepareSendMessagesRequest` se envía solo `{ question }`, no el historial.
+**Librerías.** shadcn/ui con estilo `radix-nova`, color base `neutral`, variables CSS e `iconLibrary: "hugeicons"`. Los componentes se copian a `components/ui/` y pasan a ser código propio. Íconos: solo los gratuitos de Hugeicons (`@hugeicons/react` + `@hugeicons/core-free-icons`, estilo Stroke Rounded), con `<HugeiconsIcon icon={…} />` e imports estáticos. No se usan lucide ni AI Elements.
 
-- Las partes `tool-getQuote`, `tool-getHistoricalPrices` y `tool-getKeyMetrics` se muestran en `ToolCallCard`: `input-streaming`/`input-available` → pendiente; `output-available` con `ok: true` → ok; `output-available` con `ok: false` u `output-error` → error.
-- Las partes `dynamic-tool` en `output-error` (el SDK marca así las llamadas con input inválido, Decisión 4) también van a `ToolCallCard`. La tarjeta lee el `errorText` con zod (`toolErrorSchema`) y muestra su código y mensaje; si no lo puede leer, muestra un mensaje genérico.
-- Parámetros y resultados se muestran con `JSON.stringify(…, null, 2)` dentro de un `<pre>`.
-- La parte `data-answer` se muestra en `FinalAnswer`.
-- Render seguro: solo nodos de texto de React. No se usa `dangerouslySetInnerHTML`, ni un renderer de markdown, ni links o imágenes generados desde el contenido.
-- Estilos con Tailwind, que ya está en el proyecto.
+**Datos.** `MarketDataDesk` (cliente) usa `useChat<MarketDataUIMessage>()` de `@ai-sdk/react` con `DefaultChatTransport` (el tipo se importa con `import type`, así que no arrastra código de servidor al cliente). Su `prepareSendMessagesRequest` envía solo `{ question }`, con el texto del último mensaje del usuario. Cada consulta empieza de cero (`setMessages([])` antes de `sendMessage`), por el Non-Goal de multi-turno. Las opciones se verificaron en `node_modules/ai/docs/07-reference/02-ai-sdk-ui/01-use-chat.mdx` y `ai/src/ui/ui-messages.ts`.
+
+**Flujo.** Una columna centrada (`max-w-3xl`):
+1. Formulario con textarea, contador `n/500` y botón "Analizar" (naranja). Con `status` en `submitted`/`streaming`, el botón dice "Analizando…" y está deshabilitado.
+2. En curso: la tarea en vivo, con un título en presente generado por código a partir de los tickers de las llamadas ("Consultando datos de AAPL…"; antes de la primera llamada, "Analizando la pregunta…"). Debajo, un paso por llamada, en orden de llegada.
+3. Cuando llega `data-answer`, el progreso se reemplaza por `AnswerCard`, con los pasos colapsados al pie: "Cómo se obtuvo · N pasos · X s". La duración se mide en el cliente, del envío a la respuesta.
+4. Con `status === "error"`, el progreso se reemplaza por el mensaje genérico con la referencia (se extrae `Referencia: <uuid>` de `error.message`; si no aparece, va solo el genérico) y el botón se rehabilita. `error.message` nunca se muestra crudo.
+
+**Pasos.** `AgentTrace` se arma sobre el `Trace` de shadcn y recibe `TraceGroup[]` (`{ id, title, steps }`, un grupo por agente). Cada `TraceStep` tiene `status` (`pending` | `ok` | `error`), `text` y `detail` (`toolName`, `input`, `output` o `error`). El punto de estado es gris, verde o rojo. Al expandir un paso se ven el nombre real de la herramienta, los parámetros y el resultado crudo (`JSON.stringify(…, null, 2)` en un `<pre>` monoespaciado gris).
+
+**Texto de cada paso.** `describe-step.ts` arma el texto con un mapa por herramienta, nunca con texto del modelo:
+
+| Herramienta | En curso | Ok | `NOT_FOUND` |
+|---|---|---|---|
+| getQuote | Consultando el precio de AAPL… | Precio de AAPL: $236.10 | No hay datos de precio para ZZZZ |
+| getHistoricalPrices | Consultando precios de AAPL del 2026-10-01 al 2026-10-31… | Precios de AAPL: 22 cierres del 2026-10-01 al 2026-10-31 | No hay precios históricos de ZZZZ en ese rango |
+| getKeyMetrics | Consultando métricas de AAPL… | Métricas de AAPL: 5 de 6 disponibles | No hay métricas para ZZZZ |
+
+- **Otros códigos:** "No se pudo consultar el precio de AAPL: <motivo>", con un motivo fijo por código.
+- **Estados:** `input-*` es pendiente; `output-available` con `ok: true` es ok; `ok: false` y `output-error` son error.
+- **`dynamic-tool` en `output-error`** (input inválido, Decisión 4): el `errorText` se valida con el `toolErrorSchema` de `client-schemas.ts`; si no valida, se usa un motivo genérico. Los códigos se declaran con `satisfies { [K in ToolErrorCode]: K }` (con `import type`), así que si el servidor agrega un código y el cliente no, falla la compilación.
+
+**Respuesta final.** `AnswerCard` muestra el resumen y debajo una grilla de métricas: valor grande en `tabular-nums` formateado por `unit`, su etiqueta y la fuente en gris chico ("Finnhub · metric · 14:32"). Si hay datos no disponibles, cierra con una línea "No disponible: …". Si la respuesta es parcial, un aviso discreto.
+
+**Estética** (referencia: dashboard claro):
+- Solo modo claro, fondo `neutral-100`.
+- Cada sección es un contenedor gris con encabezado chico (ícono + MAYÚSCULAS) y una tarjeta blanca de borde fino adentro, sin sombras fuertes.
+- Naranja solo en el botón principal; verde para ok y variaciones positivas; rojo para errores.
+- Los colores son tokens en `globals.css`, para ajustarlos después.
+
+**Render seguro.** Solo nodos de texto de React: nada de `dangerouslySetInnerHTML`, renderer de markdown, ni links o imágenes armados desde contenido del modelo o de las herramientas.
 
 ### 9. Tracing con Langfuse (integración para AI SDK 7)
 
@@ -168,9 +202,14 @@ Para AI SDK 7, Langfuse recomienda su integración `@langfuse/vercel-ai-sdk` reg
 
 ### 11. Tests unitarios sin runner nuevo
 
-Los tests unitarios (validación, mapeo de errores, parseo de Finnhub, verificación de fuentes, checks de evals) usan `node:test` + `node:assert` ejecutados con `tsx`. Script: `"test": "tsx --conditions=react-server --test \"lib/**/*.test.ts\" \"app/**/*.test.tsx\" \"evals/**/*.test.ts\""`. Para Finnhub, los tests inyectan un `fetch` falso en el cliente, sin red. De la UI, el render seguro se testea con `renderToStaticMarkup` (de `react-dom/server`, ya instalado); el flujo de streaming se verifica en el navegador. **Alternativa descartada:** `vitest`, que sería una dependencia más sin ganancia real a este tamaño.
+Los tests unitarios (validación, mapeo de errores, parseo de Finnhub, verificación de fuentes, checks de evals) usan `node:test` + `node:assert` ejecutados con `tsx`. Para Finnhub, los tests inyectan un `fetch` falso en el cliente, sin red. De la UI, el render seguro se testea con `renderToStaticMarkup` (de `react-dom/server`, ya instalado); el flujo de streaming se verifica en el navegador.
 
-### 12. Dependencias — APROBADA E INSTALADA
+El script se divide en dos, porque con `--conditions=react-server` `react-dom/server` lanza "not supported in React Server Components":
+- `test:server`: `tsx --conditions=react-server --test "lib/**/*.test.ts" "evals/**/*.test.ts"` (la condición hace que `import "server-only"` no lance fuera de Next).
+- `test:ui`: `tsx --test "app/**/*.test.ts" "app/**/*.test.tsx"`, sin la condición. Los módulos de cliente no importan `server-only` (los tipos de `lib/` entran solo con `import type`).
+- `test`: corre los dos en secuencia. **Alternativa descartada:** `vitest`, que sería una dependencia más sin ganancia real a este tamaño.
+
+### 12. Dependencias — APROBADAS
 
 Aprobada por el usuario e instalada en la tarea 1.2 con `--save-exact`.
 
@@ -194,6 +233,18 @@ Notas de la instalación (2026-11-26):
 - npm instaló solos los peers de `@langfuse/otel`: `@opentelemetry/core` y `@opentelemetry/sdk-trace-base` 2.12.1, y `@opentelemetry/exporter-trace-otlp-http` 0.223.2. `@ai-sdk/otel` llega como dependencia de `@langfuse/vercel-ai-sdk`.
 - `npm audit`: 0 vulnerabilidades. `npm ls`: sin errores de peers, una sola copia de `ai`, `zod` y `@opentelemetry/api`.
 
+**UI — aprobada (tarea 5.1).** Se aprobó también `cn`, después de confirmar con `npm view cn repository maintainers` que el repositorio es `shadcn-ui/cn` (si no, iban `clsx` + `tailwind-merge`). No incluye `lucide-react`.
+
+| Paquete | Versión | Tipo | Para qué |
+|---|---|---|---|
+| `@hugeicons/react` | 1.1.10 | runtime | componente `HugeiconsIcon` (peer `react >=16`) |
+| `@hugeicons/core-free-icons` | 4.4.0 | runtime | íconos gratuitos, con import estático por ícono |
+| `radix-ui` | 1.8.1 | runtime | primitivas accesibles: el `Collapsible` de Trace y el `Slot` del Button |
+| `class-variance-authority` | 0.7.1 | runtime | variantes del Button |
+| `cn` | 0.5.2 | runtime | el `cn()` que usa shadcn ahora; reemplaza a `clsx` + `tailwind-merge` |
+| `tw-animate-css` | 1.4.0 | dev | animación de abrir y cerrar del Collapsible |
+| `shadcn` | 4.23.1 | dev | el CLI y `shadcn/tailwind.css` (utilidad `shimmer` del Trace) |
+
 ## Risks / Trade-offs
 
 - **Velas de Finnhub en plan gratuito** → `/stock/candle` suele devolver 403 en el plan gratuito. Mitigación: `ACCESS_DENIED` tipado, que el agente reporta como dato no disponible; las evals usan fixtures y no dependen de esto. Ver Open Questions.
@@ -204,6 +255,7 @@ Notas de la instalación (2026-11-26):
 - **Endpoint público sin auth ni rate limit propio** → cualquiera que llegue a la URL consume créditos del gateway y cuota de Finnhub. Mitigación en este cambio: límites de pasos, tokens y largo de la pregunta. Auth y rate limiting quedan fuera de alcance; no conviene desplegarlo público así.
 - **Costo en Langfuse depende de las definiciones de modelo** → si el ID de `MODEL_MARKET_DATA` no matchea ninguna definición, el trace muestra tokens pero costo vacío. Mitigación: cargar la definición en Langfuse al elegir el modelo (tarea explícita).
 - **SDK de OTel duplicado y deprecado** → `@opentelemetry/sdk-trace-node@2.12.0` trae `core`/`sdk-trace-base` 2.12.0, y los peers de `@langfuse/otel` resolvieron 2.12.1. Además, npm marca `sdk-trace-node` como deprecado en favor de `@opentelemetry/sdk-trace`. Mitigación: las interfaces son compatibles; si en la tarea 6.1 hay errores de tipos al pasar el `LangfuseSpanProcessor` al `NodeTracerProvider`, evaluar `@opentelemetry/sdk-trace` (con aprobación, porque es otra dependencia).
+- **Trace es un componente reciente de shadcn** → su API puede cambiar en el registry. Mitigación: el código queda copiado en `components/ui/` y no depende de actualizaciones.
 - **Evals con modelo real** → cuestan créditos y pueden variar. Mitigación: checks numéricos con tolerancia y fecha de referencia fija.
 - **`cacheComponents` activo** → el route handler es `POST`, así que no se prerenderiza. La página de chat es un componente cliente sin datos de servidor, así que no aplican restricciones de prerender.
 

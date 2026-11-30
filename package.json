@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --conditions=react-server --test \"lib/**/*.test.ts\" \"app/**/*.test.tsx\" \"evals/**/*.test.ts\"",
+    "test": "npm run test:server && npm run test:ui",
+    "test:server": "tsx --conditions=react-server --test \"lib/**/*.test.ts\" \"evals/**/*.test.ts\"",
+    "test:ui": "tsx --test \"app/**/*.test.ts\" \"app/**/*.test.tsx\"",
     "eval": "tsx --conditions=react-server --env-file=.env.local scripts/eval.ts"
   },
   "engines": {
@@ -15,6 +17,8 @@
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.188",
+    "@hugeicons/core-free-icons": "4.4.0",
+    "@hugeicons/react": "1.1.10",
     "@langfuse/otel": "6.1.1",
     "@langfuse/tracing": "6.1.1",
     "@langfuse/vercel-ai-sdk": "6.1.1",
@@ -22,7 +26,10 @@
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/sdk-trace-node": "2.12.0",
     "ai": "7.0.183",
+    "class-variance-authority": "0.7.1",
+    "cn": "0.5.2",
     "next": "16.4.6",
+    "radix-ui": "1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "0.0.1",
@@ -35,8 +42,10 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "shadcn": "4.23.1",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.15",
+    "tw-animate-css": "1.4.0",
     "typescript": "^5"
   }
 }

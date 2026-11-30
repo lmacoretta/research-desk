@@ -17,7 +17,7 @@ import type { MarketDataAnswer } from "@/lib/agents/market-data/output-schema";
  *   arrastra código de servidor (ni este `server-only`) al bundle.
  */
 
-type MarketDataUITools =
+export type MarketDataUITools =
   InferAgentUIMessage<MarketDataAgent> extends UIMessage<unknown, never, infer TOOLS>
     ? TOOLS
     : never;

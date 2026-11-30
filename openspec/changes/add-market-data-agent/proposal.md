@@ -10,17 +10,17 @@ Research Desk todavía no tiene ningún agente: el repo es el scaffold de Next.j
 - Agregar una fuente de datos intercambiable: Finnhub en vivo o fixtures JSON locales (modo eval), elegida por variable de entorno.
 - Agregar el agente de market data: loop ReAct sobre esas herramientas, con límite de pasos y de tokens de salida, y una respuesta final estructurada (resumen, datos usados y la fuente de cada dato).
 - Agregar un endpoint de servidor que valida la pregunta del usuario, aplica límites, ejecuta el agente con streaming y devuelve solo errores genéricos al cliente.
-- Agregar una UI de chat con streaming: cada llamada a herramienta aparece como una tarjeta (pendiente / ok / error) con sus parámetros y su resultado, y la respuesta final se renderiza de forma segura.
+- Agregar una UI de chat con streaming: cada llamada a herramienta aparece como un paso de progreso con texto descriptivo y estado (pendiente / ok / error), expandible para ver herramienta, parámetros y resultado, y la respuesta final se renderiza de forma segura.
 - Agregar tracing con Langfuse: cada paso, el uso de tokens y el costo por consulta, sin registrar claves ni headers.
 - Agregar un script `npm run eval` que corre 10 preguntas con respuesta conocida contra los fixtures y reporta cuántas pasan.
-- Nuevas dependencias (AI SDK, provider de Neon, zod, Langfuse/OpenTelemetry, etc.): aprobadas por el usuario e instaladas con versiones exactas (ver Decisión 12 del design).
+- Nuevas dependencias (AI SDK, provider de Neon, zod, Langfuse/OpenTelemetry, etc.): aprobadas por el usuario e instaladas con versiones exactas (ver Decisión 12 del design). Las dependencias de UI (shadcn/ui, Hugeicons) también se aprobaron antes de instalarlas (tarea 5.1).
 
 ## Capabilities
 
 ### New Capabilities
 - `market-data-tools`: herramientas reutilizables de solo lectura para cotización, precios históricos y métricas clave, con validación de parámetros, errores tipados, procedencia de cada dato y fuente intercambiable (en vivo / fixtures).
 - `market-data-agent`: el agente que responde preguntas de mercado usando esas herramientas, sus límites de ejecución, la salida estructurada con fuentes y el endpoint de servidor que lo expone con validación y errores genéricos.
-- `agent-chat-ui`: la interfaz de chat con streaming, las tarjetas de estado de cada herramienta y el render seguro de la respuesta.
+- `agent-chat-ui`: la interfaz de chat con streaming, los pasos de progreso de cada herramienta y el render seguro de la respuesta.
 - `agent-observability`: el tracing por consulta (pasos, tokens, costo) y la redacción de secretos en los traces.
 - `agent-evals`: el arnés de evaluación offline sobre fixtures, sus preguntas con respuesta conocida y su reporte.
 
