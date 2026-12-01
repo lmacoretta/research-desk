@@ -141,16 +141,30 @@ export function getFinnhubEnv(source: EnvSource = process.env): FinnhubEnv {
 
 // --- Langfuse (opcional) -----------------------------------------------------
 
+// Formato de entorno que acepta Langfuse: minúsculas, dígitos, `-` y `_`, sin
+// empezar con "langfuse" (prefijo reservado).
+const tracingEnvironment = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .max(40)
+    .regex(/^(?!langfuse)[a-z0-9_-]+$/)
+    .optional(),
+);
+
 const langfuseSchema = z.object({
   LANGFUSE_PUBLIC_KEY: requiredString,
   LANGFUSE_SECRET_KEY: requiredString,
   LANGFUSE_BASE_URL: httpsUrl,
+  LANGFUSE_TRACING_ENVIRONMENT: tracingEnvironment,
 });
 
 export type LangfuseEnv = {
   publicKey: string;
   secretKey: string;
   baseUrl: string;
+  /** `development`, `production`, `eval`… Si falta, lo decide quien configura el tracing. */
+  environment: string | undefined;
 };
 
 export type LangfuseEnvResult =
@@ -177,6 +191,27 @@ export function getLangfuseEnv(
       publicKey: result.data.LANGFUSE_PUBLIC_KEY,
       secretKey: result.data.LANGFUSE_SECRET_KEY,
       baseUrl: result.data.LANGFUSE_BASE_URL,
+      environment: result.data.LANGFUSE_TRACING_ENVIRONMENT,
     },
   };
+}
+
+// --- Valores secretos (para enmascarar) --------------------------------------
+
+/** Variables cuyo valor nunca puede salir del servidor (logs, trazas, cliente). */
+export const SECRET_ENV_VARS = [
+  "NEON_AI_GATEWAY_TOKEN",
+  "FINNHUB_API_KEY",
+  "LANGFUSE_SECRET_KEY",
+] as const;
+
+/**
+ * Los valores configurados de `SECRET_ENV_VARS`, sin los vacíos. Lo usa la
+ * máscara del tracing como segunda barrera: si un valor se cuela en un
+ * argumento o en un resultado, se reemplaza antes de exportarlo.
+ */
+export function getSecretValues(source: EnvSource = process.env): string[] {
+  return SECRET_ENV_VARS.map((name) => source[name]?.trim() ?? "").filter(
+    (value) => value !== "",
+  );
 }

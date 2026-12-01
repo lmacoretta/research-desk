@@ -1,4 +1,5 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { after } from "next/server";
 
 import { logMarketDataError } from "@/lib/agents/market-data/log";
 import { marketDataRequestSchema } from "@/lib/agents/market-data/request";
@@ -6,6 +7,7 @@ import { runMarketDataAgent } from "@/lib/agents/market-data/run";
 import type { MarketDataUIMessage } from "@/lib/agents/market-data/ui-message";
 import { toMarketDataUIStream } from "@/lib/agents/market-data/ui-stream";
 import { createMarketDataInputSchemas } from "@/lib/market-data/tools";
+import { forceFlush } from "@/lib/observability/tracing";
 
 /*
  * POST /api/agents/market-data (Decisión 7 del design).
@@ -25,6 +27,10 @@ import { createMarketDataInputSchemas } from "@/lib/market-data/tools";
  *   demás, este handler. Una configuración faltante (`EnvError`) se detecta
  *   antes de abrir el stream y responde 500; un error durante la consulta
  *   llega como chunk `error` dentro del stream, porque el 200 ya se envió.
+ * - Tracing (Decisión 9): `after(forceFlush)` exporta los spans de la
+ *   consulta cuando la respuesta terminó (el stream incluido), sin demorarla.
+ *   Se agenda antes de correr el agente para cubrir también el 500 de
+ *   configuración. `forceFlush` nunca lanza y sin Langfuse no hace nada.
  */
 
 const CORRELATION_HEADER = "x-correlation-id";
@@ -58,6 +64,8 @@ export async function POST(request: Request): Promise<Response> {
   // La misma fecha es el "hoy" del prompt, el reloj de las herramientas y el
   // de la revalidación de inputs rechazados.
   const referenceDate = new Date();
+
+  after(forceFlush);
 
   let run;
   try {

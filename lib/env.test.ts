@@ -9,6 +9,7 @@ import {
   getMarketDataModelId,
   getMarketDataSourceKind,
   getNeonGatewayEnv,
+  getSecretValues,
   type EnvSource,
 } from "@/lib/env";
 
@@ -145,8 +146,24 @@ describe("getLangfuseEnv", () => {
         publicKey: SECRETS.LANGFUSE_PUBLIC_KEY,
         secretKey: SECRETS.LANGFUSE_SECRET_KEY,
         baseUrl: VALID.LANGFUSE_BASE_URL,
+        environment: undefined,
       },
     });
+  });
+
+  it("reads an optional tracing environment", () => {
+    const result = getLangfuseEnv({ ...VALID, LANGFUSE_TRACING_ENVIRONMENT: "eval" });
+    assert.equal(result.configured && result.env.environment, "eval");
+  });
+
+  it("rejects an environment Langfuse would not accept", () => {
+    for (const value of ["Prod", "langfuse-dev", "has space"]) {
+      const result = getLangfuseEnv({ ...VALID, LANGFUSE_TRACING_ENVIRONMENT: value });
+      assert.deepEqual(result, {
+        configured: false,
+        problems: [{ variable: "LANGFUSE_TRACING_ENVIRONMENT", reason: "invalid" }],
+      });
+    }
   });
 
   it("does not throw when variables are missing and reports their names only", () => {
@@ -158,7 +175,7 @@ describe("getLangfuseEnv", () => {
     assertNoSecrets(inspect(result));
   });
 
-  it("reports all three variables when none is set", () => {
+  it("reports all three required variables when none is set", () => {
     const result = getLangfuseEnv({});
     assert.equal(result.configured, false);
     if (!result.configured) {
@@ -167,5 +184,20 @@ describe("getLangfuseEnv", () => {
         ["LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"],
       );
     }
+  });
+});
+
+describe("getSecretValues", () => {
+  it("returns the configured secret values, skipping blank ones", () => {
+    assert.deepEqual(
+      getSecretValues({ ...VALID, FINNHUB_API_KEY: "  " }).sort(),
+      [SECRETS.LANGFUSE_SECRET_KEY, SECRETS.NEON_AI_GATEWAY_TOKEN].sort(),
+    );
+  });
+
+  it("does not treat public values as secrets", () => {
+    const values = getSecretValues(VALID);
+    assert.ok(!values.includes(SECRETS.LANGFUSE_PUBLIC_KEY));
+    assert.ok(!values.includes(String(VALID.MODEL_MARKET_DATA)));
   });
 });

@@ -223,7 +223,8 @@ Aprobada por el usuario e instalada en la tarea 1.2 con `--save-exact`.
 | `@langfuse/otel` | 6.1.1 | runtime | `LangfuseSpanProcessor` (filtro por defecto, `mask`, `forceFlush`) | SDK con instrumentación manual de cada paso |
 | `@langfuse/vercel-ai-sdk` | 6.1.1 | runtime | `LangfuseVercelAiSdkIntegration` para `registerTelemetry` de AI SDK 7 (requiere `ai >=7 <8` y Node ≥ 22) | `@ai-sdk/otel` genérico, con menos mapeo al modelo de datos de Langfuse |
 | `@langfuse/tracing` | 6.1.1 | runtime | `startActiveObservation` y `propagateAttributes` para la traza raíz (nombre, input/output, metadata) | trazas sin input/output legibles en la raíz |
-| `@opentelemetry/sdk-trace-node` | 2.12.0 | runtime | `NodeTracerProvider` que recibe los spans | `@vercel/otel` v2+ con `registerOTel` |
+| `@opentelemetry/sdk-trace-node` | 2.12.1 | runtime | `NodeTracerProvider` que recibe los spans | `@vercel/otel` v2+ con `registerOTel` |
+| `@opentelemetry/resources` | 2.12.1 | runtime | `resource` del proveedor con `service.name = research-desk` (agregado en la tarea 6.3) | `service.name` queda como `unknown_service:<ruta de node>` |
 | `@opentelemetry/api` | 1.9.1 | runtime | peer de los paquetes de Langfuse (`^1.9.0`) y del SDK de OTel 2.x (`<1.10.0`); 1.10.0 rompe la resolución. Se instala explícita | — |
 | `tsx` | 4.23.15 | dev | correr `scripts/eval.ts` y los tests `node:test` con alias `@/` y `--conditions` | type stripping nativo de Node 22, que exige extensiones `.ts` en imports y no resuelve `@/` |
 
@@ -232,6 +233,11 @@ Notas de la instalación (2026-11-26):
 - `@opentelemetry/api` bajó a 1.9.1: con 1.10.0, `npm install` falla por el peer `<1.10.0` de `@opentelemetry/core` y `@opentelemetry/sdk-trace-node` 2.x.
 - npm instaló solos los peers de `@langfuse/otel`: `@opentelemetry/core` y `@opentelemetry/sdk-trace-base` 2.12.1, y `@opentelemetry/exporter-trace-otlp-http` 0.223.2. `@ai-sdk/otel` llega como dependencia de `@langfuse/vercel-ai-sdk`.
 - `npm audit`: 0 vulnerabilidades. `npm ls`: sin errores de peers, una sola copia de `ai`, `zod` y `@opentelemetry/api`.
+
+Notas de la actualización de OpenTelemetry (2026-12-01, aprobada por el usuario):
+- `@opentelemetry/sdk-trace-node` pasó de 2.12.0 a 2.12.1, y se agregó `@opentelemetry/resources` 2.12.1. `sdk-trace-node` fija `core`, `sdk-trace-base` y `context-async-hooks` con versión exacta; `@langfuse/otel` los pide como peers con rango (`^2.0.1`), que npm resuelve a la última patch. Con todo en 2.12.1, `npm ls` y `node_modules` muestran una sola copia de cada paquete `@opentelemetry/*` (fuera de la copia de `api` que Next trae compilada).
+- Al actualizar cualquiera de estos paquetes, mantener `sdk-trace-node` y `resources` en la misma patch que resuelven los peers de `@langfuse/otel`, y verificar con `npm ls`.
+- `npm audit` informa una vulnerabilidad crítica en `cross-spawn` 7.0.6 que no viene de este cambio: llega por `eslint`, `shadcn` y `@ai-sdk/mcp`. Quedó como riesgo aceptado (ver Risks y la tarea 8.3).
 
 **UI — aprobada (tarea 5.1).** Se aprobó también `cn`, después de confirmar con `npm view cn repository maintainers` que el repositorio es `shadcn-ui/cn` (si no, iban `clsx` + `tailwind-merge`). No incluye `lucide-react`.
 
@@ -254,7 +260,12 @@ Notas de la instalación (2026-11-26):
 - **AI SDK 7 es solo ESM y exige Node ≥ 22** → Next.js y `tsx` cargan ESM sin cambios; el `package.json` declara `"engines": { "node": ">=22" }`.
 - **Endpoint público sin auth ni rate limit propio** → cualquiera que llegue a la URL consume créditos del gateway y cuota de Finnhub. Mitigación en este cambio: límites de pasos, tokens y largo de la pregunta. Auth y rate limiting quedan fuera de alcance; no conviene desplegarlo público así.
 - **Costo en Langfuse depende de las definiciones de modelo** → si el ID de `MODEL_MARKET_DATA` no matchea ninguna definición, el trace muestra tokens pero costo vacío. Mitigación: cargar la definición en Langfuse al elegir el modelo (tarea explícita).
-- **SDK de OTel duplicado y deprecado** → `@opentelemetry/sdk-trace-node@2.12.0` trae `core`/`sdk-trace-base` 2.12.0, y los peers de `@langfuse/otel` resolvieron 2.12.1. Además, npm marca `sdk-trace-node` como deprecado en favor de `@opentelemetry/sdk-trace`. Mitigación: las interfaces son compatibles; si en la tarea 6.1 hay errores de tipos al pasar el `LangfuseSpanProcessor` al `NodeTracerProvider`, evaluar `@opentelemetry/sdk-trace` (con aprobación, porque es otra dependencia).
+- **SDK de OTel duplicado y deprecado** → `@opentelemetry/sdk-trace-node@2.12.0` traía `core`/`sdk-trace-base` 2.12.0, y los peers de `@langfuse/otel` resolvieron 2.12.1. Además, npm marca `sdk-trace-node` como deprecado en favor de `@opentelemetry/sdk-trace`. Resuelto (2026-12-01): con `sdk-trace-node` en 2.12.1 queda una sola copia de cada paquete. Riesgo que sigue: una versión nueva de los peers puede volver a duplicarlos si no se actualizan juntos (ver las notas de la actualización de OpenTelemetry). La deprecación sigue pendiente: migrar a `@opentelemetry/sdk-trace` requiere aprobación, porque es otra dependencia.
+- **`cross-spawn` 7.0.6 con una vulnerabilidad crítica (riesgo conocido y aceptado, 2026-12-01)** → `npm audit` informa GHSA-ghv9-86vm-4v8m (CVE-2026-137199): inyección de comandos solo en Windows, al pasar argumentos no confiables a un `.bat`/`.cmd`. Se corrige en 7.1.0, y 7.1.1 y 7.1.2 corrigen otro aviso (GHSA-w3gc-668g-rf8f) y una regresión. Llega por tres caminos, ninguno de este cambio: `eslint` y `shadcn` (devDependencies; `shadcn` llega vía `execa`) y `@ai-sdk/react` → `@ai-sdk/mcp`. Por qué el riesgo es bajo:
+  - Solo lo ejecutan herramientas de desarrollo (`eslint`, el CLI de `shadcn`), con argumentos que escribimos nosotros, no entradas de usuarios ni del modelo.
+  - No se usa en runtime: `@ai-sdk/react` solo importa tipos de `@ai-sdk/mcp`, y en `@ai-sdk/mcp` solo lo usa el subpath `mcp-stdio`, que no importamos. El build de producción no lo contiene.
+
+  Mitigación: no se actualiza todavía. Las 7.1.x se publicaron entre el 28 y el 29 de noviembre de 2026, ya hubo dos correcciones en un día y no tienen provenance. Se espera al menos una semana sin reportes antes de `npm update cross-spawn` (tarea 8.3). Los rangos de todos los paquetes que lo traen aceptan 7.1.x, así que no hacen falta `overrides` ni `npm audit fix --force`. No se usa 8.x, que pide Node ≥ 22.13, es solo ESM y no la pide ningún paquete.
 - **Trace es un componente reciente de shadcn** → su API puede cambiar en el registry. Mitigación: el código queda copiado en `components/ui/` y no depende de actualizaciones.
 - **Evals con modelo real** → cuestan créditos y pueden variar. Mitigación: checks numéricos con tolerancia y fecha de referencia fija.
 - **`cacheComponents` activo** → el route handler es `POST`, así que no se prerenderiza. La página de chat es un componente cliente sin datos de servidor, así que no aplican restricciones de prerender.
