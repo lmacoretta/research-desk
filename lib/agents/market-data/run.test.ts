@@ -73,10 +73,11 @@ describe("runMarketDataAgent with a simulated model", () => {
         answerStep({
           summary: "AAPL: P/E 37.8; cierre anterior 237.59 USD.",
           dataPoints: [
-            { label: "Previous close", value: 237.59, unit: "USD", ticker: "AAPL", toolCallId: "call-quote" },
-            { label: "P/E", value: 37.8, unit: "ratio", ticker: "AAPL", toolCallId: "call-metric" },
-            { label: "Dividend yield", value: 0.5, unit: "percent", ticker: "AAPL", toolCallId: "call-invented" },
+            { label: "Previous close", value: 237.59, unit: "USD", ticker: "AAPL", toolCallId: "call-quote", field: "previousClose", date: null },
+            { label: "P/E", value: 37.8, unit: "ratio", ticker: "AAPL", toolCallId: "call-metric", field: "metrics.peRatio", date: null },
+            { label: "Dividend yield", value: 0.5, unit: "percent", ticker: "AAPL", toolCallId: "call-invented", field: "metrics.netMargin", date: null },
           ],
+          changes: [],
           unavailable: [],
         }),
       ],
@@ -111,7 +112,7 @@ describe("runMarketDataAgent with a simulated model", () => {
     const model = new MockLanguageModelV4({
       doStream: [
         toolCallStep([{ id: "call-quote", tool: "getQuote", input: { ticker: "AAPL" } }]),
-        answerStep({ summary: "ok", dataPoints: [], unavailable: [] }),
+        answerStep({ summary: "ok", dataPoints: [], changes: [], unavailable: [] }),
       ],
     });
 
@@ -135,11 +136,12 @@ describe("runMarketDataAgent with a simulated model", () => {
         toolCallStep([{ id: "call-quote", tool: "getQuote", input: { ticker: "AAPL" } }]),
         answerStep({
           summary: "Solo llegué a la cotización.",
-          dataPoints: [{ label: "Price", value: 236, unit: "USD", ticker: "AAPL", toolCallId: "call-quote" }],
+          dataPoints: [{ label: "Price", value: 236, unit: "USD", ticker: "AAPL", toolCallId: "call-quote", field: "price", date: null }],
+          changes: [],
           unavailable: [{ label: "P/E", ticker: "AAPL", reason: "step limit" }],
         }),
         // Si hubiera un tercer paso, usaría esta respuesta y el test lo detecta.
-        answerStep({ summary: "third step", dataPoints: [], unavailable: [] }),
+        answerStep({ summary: "third step", dataPoints: [], changes: [], unavailable: [] }),
       ],
     });
 
@@ -158,6 +160,45 @@ describe("runMarketDataAgent with a simulated model", () => {
       .map((message) => message.content)
       .join("\n");
     assert.ok(lastSystemPrompt.includes(STEP_LIMIT_NOTICE));
+  });
+
+  it("computes a change from the cited closes and fills the summary placeholder (task 7.7)", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        toolCallStep([
+          { id: "call-candles", tool: "getHistoricalPrices", input: { ticker: "NVDA", from: "2025-01-02", to: "2025-01-31" } },
+        ]),
+        answerStep({
+          summary: "NVDA varió {c1} en el período.",
+          dataPoints: [
+            { label: "Cierre 2025-01-02", value: 138.31, unit: "USD", ticker: "NVDA", toolCallId: "call-candles", field: "candles.close", date: "2025-01-02" },
+            { label: "Cierre 2025-01-31", value: 120.07, unit: "USD", ticker: "NVDA", toolCallId: "call-candles", field: "candles.close", date: "2025-01-31" },
+          ],
+          changes: [
+            {
+              key: "c1",
+              label: "Variación 2025-01-02 → 2025-01-31",
+              ticker: "NVDA",
+              kind: "percent",
+              from: { toolCallId: "call-candles", date: "2025-01-02" },
+              to: { toolCallId: "call-candles", date: "2025-01-31" },
+            },
+          ],
+          unavailable: [],
+        }),
+      ],
+    });
+
+    const { completion } = await run(model);
+    const { answer } = await completion;
+
+    assert.equal(answer.summary, "NVDA varió -13.19% en el período.");
+    assert.equal(answer.dataPoints.length, 3);
+    const change = answer.dataPoints[2];
+    assert.equal(change.field, "computed.percentChange");
+    assert.equal(change.value, ((120.07 - 138.31) / 138.31) * 100);
+    assert.equal(change.source.endpoint, "candle");
+    assert.deepEqual(answer.unavailable, []);
   });
 
   it("rejects completion when the model output does not match the schema", async () => {

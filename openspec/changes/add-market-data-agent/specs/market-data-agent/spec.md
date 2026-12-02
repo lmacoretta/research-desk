@@ -40,6 +40,10 @@ Cuando una herramienta devuelve un error tipado, el agente MUST recibirlo como r
 - **WHEN** una herramienta devuelve `RATE_LIMITED`
 - **THEN** la respuesta final indica que el proveedor limitó las consultas y presenta solo los datos obtenidos
 
+#### Scenario: Métrica nula
+- **WHEN** `getKeyMetrics` devuelve una métrica en `null`
+- **THEN** la respuesta no incluye un valor para esa métrica en `dataPoints` y la lista en `unavailable`
+
 ### Requirement: Respuesta final estructurada
 La respuesta final MUST cumplir un esquema validado con: `summary` (texto), `dataPoints` (lista de datos usados, cada uno con etiqueta, valor, unidad o moneda, ticker y fuente), `isPartial` (booleano) y `unavailable` (lista de datos que no se pudieron obtener, con motivo).
 
@@ -52,7 +56,7 @@ La respuesta final MUST cumplir un esquema validado con: `summary` (texto), `dat
 - **THEN** el cliente recibe un error genérico en lugar de una respuesta mal formada
 
 ### Requirement: Fuente verificable de cada dato
-Cada elemento de `dataPoints` MUST referenciar una llamada a herramienta realmente ejecutada y exitosa en esa consulta, e incluir su proveedor, endpoint y momento de obtención. El servidor MUST descartar o marcar los datos que no correspondan a una llamada real.
+Cada elemento de `dataPoints` MUST referenciar una llamada a herramienta realmente ejecutada y exitosa en esa consulta y el campo de origen dentro de su resultado (una ruta válida para esa herramienta y, en precios históricos, la fecha de la vela). El valor del dato MUST ser exactamente el de ese campo, y el dato MUST incluir su proveedor, endpoint y momento de obtención. El servidor MUST descartar o marcar los datos que no cumplan.
 
 #### Scenario: Dato con fuente válida
 - **WHEN** la respuesta incluye el precio de AAPL obtenido con `getQuote`
@@ -61,6 +65,25 @@ Cada elemento de `dataPoints` MUST referenciar una llamada a herramienta realmen
 #### Scenario: Dato sin respaldo
 - **WHEN** el modelo incluye un dato que no referencia ninguna llamada exitosa de la consulta
 - **THEN** el servidor lo quita de `dataPoints` o lo marca como no verificado antes de enviarlo
+
+#### Scenario: Valor de otro campo del resultado
+- **WHEN** el modelo cita una llamada real de `getKeyMetrics` con el campo `metrics.peRatio` y el valor del margen bruto de ese mismo resultado
+- **THEN** el servidor lo quita de `dataPoints` y lo lista en `unavailable` como no verificado
+
+#### Scenario: Campo citado en null
+- **WHEN** el modelo cita una llamada real de `getKeyMetrics` con un campo que vino en `null` y un valor de relleno (por ejemplo, −1)
+- **THEN** el servidor lo quita de `dataPoints` y el dato figura en `unavailable` una sola vez, como no disponible
+
+### Requirement: Variaciones calculadas por el servidor
+La variación (porcentual o absoluta) entre dos cierres MUST calcularla el servidor a partir de los cierres que cita el modelo. El modelo MUST NOT escribir el valor calculado, ni en `dataPoints` ni en `summary`.
+
+#### Scenario: Variación porcentual
+- **WHEN** el usuario pregunta cuánto varió NVDA entre dos fechas y el modelo cita los dos cierres
+- **THEN** `dataPoints` incluye la variación calculada por el servidor y el resumen muestra ese mismo valor
+
+#### Scenario: Cierre citado inexistente
+- **WHEN** una variación cita una fecha sin vela o una llamada que no es de precios históricos exitosa
+- **THEN** la variación no aparece en `dataPoints` y figura en `unavailable`
 
 ### Requirement: Modelo configurable
 El modelo del agente MUST tomarse de la variable de entorno `MODEL_MARKET_DATA` y servirse a través del Neon AI Gateway. Si la variable falta, el servidor MUST rechazar la consulta con un error genérico y registrar la causa solo del lado del servidor.

@@ -6,3 +6,4 @@
 - [4. Endpoint de servidor](4-endpoint-de-servidor.md)
 - [5. UI de chat](5-ui-de-chat.md)
 - [6. Tracing con Langfuse](6-tracing-con-langfuse.md)
+- [7. Evals](7-evals.md)

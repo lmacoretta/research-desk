@@ -179,7 +179,8 @@ describe("toMarketDataUIStream with a simulated model (task 4.1)", () => {
         ]),
         answerStep({
           summary: "AAPL cotiza a 236 USD.",
-          dataPoints: [{ label: "Price", value: 236, unit: "USD", ticker: "AAPL", toolCallId: "call-quote" }],
+          dataPoints: [{ label: "Price", value: 236, unit: "USD", ticker: "AAPL", toolCallId: "call-quote", field: "price", date: null }],
+          changes: [],
           unavailable: [],
         }),
       ],

@@ -31,6 +31,8 @@ const answer: MarketDataAnswer = {
       unit: "USD",
       ticker: "AAPL",
       toolCallId: "call-1",
+      field: "price",
+      date: null,
       source: {
         provider: "finnhub",
         endpoint: "quote",

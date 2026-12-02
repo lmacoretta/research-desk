@@ -35,3 +35,18 @@ Al terminar, el comando MUST imprimir por pregunta si pasó o falló y por qué,
 #### Scenario: Una pregunta falla
 - **WHEN** 9 de 10 preguntas pasan
 - **THEN** el reporte muestra `9/10`, el motivo de la falla, y el proceso sale con código distinto de cero
+
+### Requirement: Criterio de aceptación
+Un cambio en el comportamiento del agente (prompt, esquema, herramientas, verificación o modelo) MUST evaluarse con 3 corridas seguidas de `npm run eval` sobre el mismo código. Los casos de datos inventados (cuya respuesta correcta exige no presentar un dato que no existe) MUST pasar 3 de 3, y cada uno de los demás MUST pasar al menos 2 de 3.
+
+#### Scenario: Cambio aceptado
+- **WHEN** en 3 corridas los casos de datos inventados pasan 3 de 3 y un caso de otro tipo pasa 2 de 3
+- **THEN** el cambio cumple el criterio de aceptación
+
+#### Scenario: Dato inventado una sola vez
+- **WHEN** un caso de datos inventados (por ejemplo, un ticker sin datos o una métrica nula) falla en 1 de las 3 corridas, aunque el total de esa corrida sea 9/10
+- **THEN** el cambio no cumple el criterio de aceptación
+
+#### Scenario: Otro caso inestable
+- **WHEN** un caso que no es de datos inventados pasa solo 1 de 3
+- **THEN** el cambio no cumple el criterio de aceptación

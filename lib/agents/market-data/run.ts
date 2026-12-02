@@ -30,6 +30,7 @@ import type { MarketDataSource } from "@/lib/market-data/source/types";
  *   último corrió sin herramientas (ver agent.ts) y la respuesta es parcial.
  * - La procedencia la pone `verifySources` con los resultados de herramientas
  *   de todos los pasos (`result.toolResults` acumula todos, no solo el último).
+ *   También calcula las variaciones de `changes` y completa el resumen.
  * - La respuesta final se valida con zod antes de devolverla. Si el modelo no
  *   produjo un objeto válido, `completion` rechaza (`NoOutputGeneratedError`
  *   del SDK) y quien llama responde con un error genérico.
@@ -59,10 +60,23 @@ export type MarketDataToolCallRecord = {
   input: unknown;
 };
 
+export type MarketDataToolResultRecord = {
+  toolCallId: string;
+  toolName: string;
+  output: unknown;
+};
+
 export type MarketDataRunResult = {
   answer: MarketDataAnswer;
   /** Todas las llamadas a herramientas de la consulta, en orden (para evals). */
   toolCalls: MarketDataToolCallRecord[];
+  /**
+   * Los resultados de las herramientas que se ejecutaron (todos los pasos).
+   * Las llamadas con input inválido no tienen resultado: el SDK no ejecuta la
+   * herramienta. Las evals los usan para comprobar que cada número de la
+   * respuesta sale del resultado que cita.
+   */
+  toolResults: MarketDataToolResultRecord[];
   stepCount: number;
   usage: LanguageModelUsage;
 };
@@ -109,12 +123,12 @@ export async function runMarketDataAgent({
               result.usage,
             ]);
 
-            const verified = verifySources(output.dataPoints, toolResults);
+            // Verifica cada dato contra su campo de origen, calcula las
+            // variaciones y reemplaza sus marcadores en el resumen.
+            const verified = verifySources(output, toolResults);
             const answer = marketDataAnswerSchema.parse({
-              summary: output.summary,
-              dataPoints: verified.dataPoints,
+              ...verified,
               isPartial: steps.length >= maxSteps,
-              unavailable: [...output.unavailable, ...verified.unverified],
             });
 
             return {
@@ -126,6 +140,11 @@ export async function runMarketDataAgent({
                   input,
                 })),
               ),
+              toolResults: toolResults.map(({ toolCallId, toolName, output }) => ({
+                toolCallId,
+                toolName,
+                output,
+              })),
               stepCount: steps.length,
               usage,
             };
