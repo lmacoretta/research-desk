@@ -277,7 +277,7 @@ Notas de la actualización de OpenTelemetry (2026-12-01, aprobada por el usuario
 
 ## Risks / Trade-offs
 
-- **Velas de Finnhub en plan gratuito** → `/stock/candle` suele devolver 403 en el plan gratuito. Mitigación: `ACCESS_DENIED` tipado, que el agente reporta como dato no disponible; las evals usan fixtures y no dependen de esto. Ver Open Questions.
+- **Velas de Finnhub en plan gratuito** → `/stock/candle` devuelve 403 en el plan gratuito (confirmado en vivo el 2026-12-02, tarea 8.2). Mitigación: `ACCESS_DENIED` tipado, que el agente reporta como dato no disponible; las evals usan fixtures y no dependen de esto. Ver Open Questions.
 - **Rate limit de Finnhub (60 req/min en el plan gratuito)** → con 8 pasos por consulta, unas pocas consultas simultáneas pueden agotarlo. Mitigación: `RATE_LIMITED` tipado y sin reintentos automáticos.
 - **`Output.object` + tools varía entre modelos** → algunos modelos pueden terminar sin objeto válido. Según `@neon/ai-sdk-provider`, salida estructurada y tools en varios pasos están verificadas con modelos de OpenAI (incluido Codex), Meta, Alibaba y Zhipu; **Gemini no las soporta** por el gateway, y Claude no figura en esa lista. Mitigación: elegir `MODEL_MARKET_DATA` de una familia verificada y que figure con `enabled: true` en `/v1/models`; validación y error genérico (ya en la spec), y plan B con una herramienta `submitAnswer` (Decisión 5).
 - **Opciones de llamada que el gateway descarta** → según el modelo, el provider descarta `temperature`, `topP` o las penalties y lo informa en `result.warnings`. Mitigación: el agente no depende de esas opciones (solo `maxOutputTokens`); las advertencias se registran en el log del servidor.
@@ -290,6 +290,8 @@ Notas de la actualización de OpenTelemetry (2026-12-01, aprobada por el usuario
   - No se usa en runtime: `@ai-sdk/react` solo importa tipos de `@ai-sdk/mcp`, y en `@ai-sdk/mcp` solo lo usa el subpath `mcp-stdio`, que no importamos. El build de producción no lo contiene.
 
   Mitigación: no se actualiza todavía. Las 7.1.x se publicaron entre el 28 y el 29 de noviembre de 2026, ya hubo dos correcciones en un día y no tienen provenance. Se espera al menos una semana sin reportes antes de `npm update cross-spawn` (tarea 8.3). Los rangos de todos los paquetes que lo traen aceptan 7.1.x, así que no hacen falta `overrides` ni `npm audit fix --force`. No se usa 8.x, que pide Node ≥ 22.13, es solo ESM y no la pide ningún paquete.
+
+  **Decisión (2026-12-02, tarea 8.3, decisión del usuario):** este change se archiva con el riesgo aceptado y `cross-spawn` en 7.0.6. La actualización a 7.1.x se hace en el próximo change (el segundo agente), con un issue de GitHub como recordatorio. Al 2026-12-02, 7.1.2 lleva 3 días publicada y 8.0.0 salió el mismo 2026-11-29; la semana sin reportes se cumple a partir del 2026-12-06. Los criterios y verificaciones de la tarea 8.3 siguen siendo los que se aplican en ese change.
 - **Trace es un componente reciente de shadcn** → su API puede cambiar en el registry. Mitigación: el código queda copiado en `components/ui/` y no depende de actualizaciones.
 - **Evals con modelo real** → cuestan créditos y pueden variar. Mitigación: checks numéricos con tolerancia y fecha de referencia fija.
 - **`cacheComponents` activo** → el route handler es `POST`, así que no se prerenderiza. La página de chat es un componente cliente sin datos de servidor, así que no aplican restricciones de prerender.
@@ -300,7 +302,7 @@ No hay datos ni APIs previas. El despliegue consiste en aprobar dependencias, in
 
 ## Open Questions
 
-- ¿El plan de Finnhub tiene acceso a `/stock/candle`? Si no, `getHistoricalPrices` va a responder `ACCESS_DENIED` en vivo hasta cambiar de plan o de proveedor para históricos. No cambia specs ni tareas.
+- ~~¿El plan de Finnhub tiene acceso a `/stock/candle`?~~ **Respondida (2026-12-02, tarea 8.2): no.** Con el plan gratuito, Finnhub responde 403 y `getHistoricalPrices` devuelve `ACCESS_DENIED` en vivo; el agente lo reporta como dato no disponible, sin inventar cierres. Queda así hasta cambiar de plan o de proveedor para históricos. No cambia specs ni tareas; las evals siguen cubriendo los históricos con fixtures.
 - ~~¿Qué modelo va en `MODEL_MARKET_DATA` en producción?~~ **Cerrada (2026-12-02, tarea 7.10): `gpt-5-4-mini`.** Ver la decisión abajo.
 
 ### Decisión: modelo del agente de market data (`gpt-5-4-mini`)

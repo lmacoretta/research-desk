@@ -7,3 +7,4 @@
 - [5. UI de chat](5-ui-de-chat.md)
 - [6. Tracing con Langfuse](6-tracing-con-langfuse.md)
 - [7. Evals](7-evals.md)
+- [8. Verificación integral](8-verificacion-integral.md)

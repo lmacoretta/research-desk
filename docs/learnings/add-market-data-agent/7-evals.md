@@ -10,6 +10,7 @@
   - `verify-sources.ts`: verifica el campo exacto, trata el campo en `null` como no disponible, no duplica ítems de `unavailable`, calcula las variaciones y reemplaza los marcadores `{c1}` del resumen.
   - `prompt.ts`: no poner en `dataPoints` lo que no se obtuvo, no calcular variaciones, citar `field`/`date` y escribir los marcadores.
   - `run.ts` devuelve `toolResults` y le pasa la respuesta entera a `verifySources`.
+- Después de las corridas de la 7.8 (7.9–7.10): el esquema exige `date` en los campos `candles.*`, el prompt es más corto y sin frases para copiar, la spec de `agent-evals` define el criterio de aceptación, y el modelo pasa a `gpt-5-4-mini` (decisión en el design).
 - README: tests, evals, costo y `MARKET_DATA_SOURCE`; `.env.example` suma `MARKET_DATA_SOURCE=live`.
 
 ## Conceptos clave
@@ -47,6 +48,7 @@
 - **Tercera ronda (7.9): el esquema exige la fecha de las velas** con una unión (`anyOf`), porque el modo estricto no admite reglas condicionales; tres reglas nuevas en el prompt; y un prompt 36 % más corto, al mover al esquema lo que describe campos. Los cierres sin fecha y "ayer" con `price` desaparecieron, pero `unknown-ticker` falló las tres veces: el modelo decide que "ZZZZ" no tiene formato válido y no consulta, aunque el prompt ahora se lo prohíbe. No inventa datos, pero el motivo que ve el usuario es falso. Con el criterio de aceptación (datos inventados 3 de 3), el cambio no se acepta todavía.
 - **Antes de culpar a un cambio, compararlo.** Un A/B de `unknown-ticker` con nano (mismo arnés, solo cambia el texto) dio 1/5 con el prompt anterior y 3/5 con el actual: el recorte no era la causa. Con `gpt-5-4-mini` las evals dieron 10/10 tres veces, a unas 2.6 veces el costo. El límite estaba en el modelo, no en el prompt.
 - **Decisión (7.10): se adopta `gpt-5-4-mini`.** Cumple el criterio (10/10 tres veces, y otras tres después de pasar a formato neutral los ejemplos del prompt). No se agregó protección en el servidor: ante un cambio de modelo, el control previo son las evals. Un ejemplo entre comillas en un prompt es una frase lista para copiar: nano devolvió tal cual "No data for this ticker." en una conversación en español. Describir la causa en lugar de citar una frase lo evita.
+- **Confirmación en la verificación integral (8.1, 2026-12-02):** una cuarta corrida con mini dio 10/10, con unos 48 000 tokens de entrada (menos que los 53 000 de antes del recorte del prompt) y 0 requests a Finnhub.
 - **Una regla en el prompt no garantiza un comportamiento.** El esquema estricto sí: la fecha de las velas dejó de fallar en cuanto la exigió el esquema, y la regla del ticker, que solo está en el prompt, no cambió nada.
 
 ## Para recordar
