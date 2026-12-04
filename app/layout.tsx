@@ -19,9 +19,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // Tema único oscuro (add-lab-sphere, Decisión 2): la clase `dark` activa
+    // los tokens y las variantes `dark:`; `colorScheme` hace que los
+    // controles nativos (scrollbars, autocompletado) también sean oscuros.
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`dark ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      style={{ colorScheme: "dark" }}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
