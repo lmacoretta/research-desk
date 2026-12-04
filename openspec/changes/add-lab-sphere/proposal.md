@@ -34,6 +34,6 @@ Ninguna. `agent-chat-ui` no cambia de comportamiento: los componentes se ven dis
 - **Código modificado:** `app/globals.css` (tokens del tema oscuro y variante `dark`) y `app/layout.tsx` (clase `dark` y `color-scheme`). Si la revisión de contraste lo exige, también ajustes chicos de clases en los componentes de `app/_components/` y `components/ui/`.
 - **Código nuevo:** el componente de la esfera (shaders, geometrías, estados, tarjetas) en una carpeta propia, independiente del lab, y la ruta `app/lab/sphere/` con el panel.
 - **Dependencias:** `three`, `@react-three/fiber` y `@types/three`. Opcionalmente, `@react-three/drei` y una librería de panel (`leva` o `lil-gui`), o ninguna si el panel se arma con shadcn. Todo sujeto a aprobación (ver design).
-- **Bundle:** Three.js se carga solo en `/lab/sphere`, con carga diferida. La página principal no debe sumar peso.
+- **Bundle:** Three.js se carga solo en `/lab/sphere`, con carga diferida. La página principal no carga código de render 3D. Su JavaScript crece un poco (~3.5 %) por cómo Turbopack reparte zod, y se acepta (ver la Decisión 3 del design).
 - **Sistemas externos:** ninguno. El lab no hace requests de red, no envía telemetría y no carga assets remotos.
 - **Fuera de alcance:** integrar la esfera en la pantalla principal o conectarla al orquestador real; el orquestador en sí; tema claro o selector de tema; persistir la configuración en el servidor.

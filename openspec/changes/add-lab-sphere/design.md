@@ -16,7 +16,7 @@
 **Goals:**
 - Que el componente de la esfera dependa solo de sus props y de su propio código, sin nada del lab, para que la integración futura sea importar y pasar `state`/`steps`/`config`.
 - Que toda la lógica no visual (configuración, interpolación de estados, diff de pasos, ubicación de tarjetas, texto accesible y geometría) sean funciones puras con tests en `node:test`.
-- Cero peso extra en `/`: Three.js y R3F solo en un chunk que carga el lab.
+- Nada de render 3D en `/`: Three.js y R3F solo en un chunk que carga el lab. (El objetivo inicial era "cero peso extra"; ver la Decisión 3.)
 - Que el look se ajuste en vivo y quede guardado en un JSON versionado.
 
 **Non-Goals:**
@@ -95,12 +95,20 @@ app/
 
 **Alternativa considerada:** usar `pageExtensions` en `next.config.ts` para que `page.dev.tsx` solo exista en desarrollo. Saca la ruta del build entero, pero cambia una convención global (hay que listar todas las extensiones) por una sola página. El chunk del lab queda en el build de producción aunque nadie lo pueda pedir. Se acepta, porque `/` no lo referencia y eso se verifica.
 
+**Medición en la tarea 2.6 y ajuste aprobado por el usuario (2026-12-04):** `/` no referencia el chunk del lab ni Three.js, pero su JavaScript pasó de **975 333 a 1 009 198 bytes (+3.47 %)**, y la spec pedía como máximo un 2 %.
+- **Causa:** zod ahora lo usan `/` y el lab (`config.ts`). Turbopack lo separa en un chunk compartido, y `/` pierde parte del tree-shaking que tenía cuando zod estaba en su propio chunk. Por eso carga código del AI SDK que antes se descartaba.
+- **Variantes probadas para evitarlo:**
+  - Un `import()` del lab dentro de la rama de desarrollo deja `/` idéntico a la línea base, pero en `next dev` la validación de Cache Components falla en cada request ("module factory is not available").
+  - El import estático con el único uso dentro de un `else` no sirve: Turbopack conserva la referencia al Client Component.
+  - `pageExtensions` por fase funcionaría, pero cambia una convención global y dejó tipos generados viejos en `.next` al pasar de una variante a otra.
+- **Decisión:** se mantiene `notFound()`. Cierra la ruta en producción, aunque no saca el código del lab del build. Se acepta el crecimiento: la app no se va a desplegar por ahora, `/` sigue sin cargar render 3D (verificado), y la integración de la esfera en `/`, en un cambio posterior, va a sumar zod y la esfera a `/` de todas formas. El escenario de la spec queda en "sin código de render 3D en `/`", sin el tope del 2 %.
+
 ### 4. Carga diferida del render 3D
 
 - `OrchestratorSphere` es liviano: DOM, tarjetas, región `aria-live`, fallback SVG y detección. Importa la escena con `dynamic(() => import("./scene/sphere-canvas"), { ssr: false, loading: () => <SphereFallback … /> })`, así `three` y `@react-three/fiber` quedan en un chunk aparte.
 - Antes de pedir ese chunk, detecta WebGL 2 creando un `<canvas>` y llamando a `getContext("webgl2")`. Si falla, no descarga Three.js y muestra el fallback.
 - El fallback SVG también hace de placeholder mientras carga el chunk, así no hay un salto de "vacío" a "esfera".
-- **Verificación:** se mide el JavaScript que carga `/` antes y después del cambio (suma de los `<script>` del HTML prerenderizado) y se busca un identificador propio de Three.js (`WebGLRenderer`) en esos archivos.
+- **Verificación:** se mide el JavaScript que carga `/` antes y después del cambio (suma de los `<script>` del HTML prerenderizado) y se busca un identificador propio de Three.js (`WebGLRenderer`) en esos archivos. La medición se anota; no tiene tope (ver la Decisión 3).
 
 ### 5. Escena: capas, objetos y ciclo de render
 
@@ -191,6 +199,8 @@ Consultado en el registro de npm el 2026-12-04:
 - **R3F sí, sobre Three.js sin wrapper.** Da `<Canvas>` (ciclo de render, `dpr`, resize, `frameloop`) y `useFrame`, integrado con el ciclo de vida de React. **Alternativa considerada:** Three.js sin R3F, con un `useEffect` que crea el renderer. Ahorra una dependencia, pero hay que reimplementar resize, `dpr`, el loop, pausa y dispose. Como la esfera es un componente React que recibe props, R3F justifica su peso.
 - **Restricción a recordar:** el peer `react <19.4` de R3F 9.8.2 bloquea una futura actualización de React hasta que salga una versión de R3F compatible.
 - **Procedimiento:** `npm audit` antes (línea base: hoy informa `cross-spawn`, riesgo aceptado en el cambio anterior) → `npm install --save-exact three@0.187.0 @react-three/fiber@9.8.2` y `npm install --save-exact --save-dev @types/three@0.187.0`, sin `--force` ni `--legacy-peer-deps` → `npm ls three @react-three/fiber zustand` sin errores de peer → `npm audit` después, sin avisos nuevos. Si al instalar hay una versión más nueva con al menos una semana publicada, se vuelve a presentar la tabla antes de usarla.
+- **Ajuste aprobado el 2026-12-04 (tarea 2.1):** las dependencias transitivas también respetan la regla de la semana. `@babel/runtime` (que trae R3F) se resolvía a 7.29.17, publicada el 2026-12-02. Por eso las dos instalaciones llevan `--before=2026-11-27`, que la resuelve a 7.29.15 (2026-11-20) sin cambiar el resto. La versión queda fija en `package-lock.json`.
+- **`@dimforge/rapier3d-compat` (motor de física, Apache-2.0, ~7.5 MB):** es una dependencia normal (no opcional) de `@types/three`, que es de desarrollo, y no de `three` ni de R3F. La usan solo los tipos de dos addons de ejemplo (`examples/jsm/physics/RapierPhysics.d.ts` y `helpers/RapierHelper.d.ts`). Como nunca se importa, no llega al bundle. Evitarla requeriría un `overrides` hacia un paquete vacío, y eso se descarta: es un parche frágil para un paquete que solo ocupa disco en desarrollo.
 
 ### 11. Tarjetas de pasos y tentáculos
 

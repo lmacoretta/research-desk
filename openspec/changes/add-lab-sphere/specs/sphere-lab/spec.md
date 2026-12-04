@@ -22,7 +22,7 @@ El código de render 3D MUST cargarse solo en `/lab/sphere` y de forma diferida,
 
 #### Scenario: Página principal
 - **WHEN** se abre `/` en un build de producción
-- **THEN** ninguno de los archivos JavaScript que carga contiene el código de render 3D, y su peso total no crece respecto del build anterior a este cambio por más del 2 %
+- **THEN** ninguno de los archivos JavaScript que carga contiene el código de render 3D
 
 #### Scenario: Carga del lab
 - **WHEN** se abre `/lab/sphere`
