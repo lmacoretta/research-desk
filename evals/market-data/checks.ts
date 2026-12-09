@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { CheckOutcome } from "@/evals/core/runner";
 import type {
   MarketDataRunResult,
   MarketDataToolCallRecord,
@@ -9,7 +10,7 @@ import type {
   EvalCase,
   ExpectedNumber,
   ExpectedToolCall,
-} from "@/evals/cases";
+} from "@/evals/market-data/cases";
 
 /*
  * Checks deterministas de las evals (Decisión 10 del design).
@@ -40,10 +41,7 @@ import type {
 
 export type EvalRun = Pick<MarketDataRunResult, "answer" | "toolCalls" | "toolResults">;
 
-export type CheckOutcome = {
-  passed: boolean;
-  failures: string[];
-};
+export type { CheckOutcome };
 
 /** Tolerancia para reconocer un valor de la respuesta en el resultado citado. */
 export const GROUNDING_TOLERANCE = 0.01;
