@@ -33,7 +33,8 @@ const RANGES = {
   // Semilla del PRNG: la misma seed da la misma geometría.
   seed: { label: "Seed", min: 0, max: 9999, step: 1, integer: true },
   shell: {
-    count: { label: "Partículas", min: 500, max: 8000, step: 100, integer: true },
+    // Hasta 20 000: la referencia tiene una malla fina, de unos 12 000 puntos.
+    count: { label: "Partículas", min: 500, max: 20000, step: 100, integer: true },
     // Tamaño del punto en píxeles CSS, antes de la atenuación por distancia.
     size: { label: "Tamaño", min: 0.5, max: 6, step: 0.1, integer: false },
     brightness: { label: "Brillo", min: 0, max: 2, step: 0.01, integer: false },
@@ -44,10 +45,28 @@ const RANGES = {
       step: 0.05,
       integer: false,
     },
+    // Exponente del Fresnel: más bajo = contorno más ancho; más alto = más fino.
+    rimPower: { label: "Finura del contorno", min: 0.5, max: 6, step: 0.05, integer: false },
+    // Variación aleatoria por partícula (con seed): 0 = todas iguales.
+    // Tamaño: cada punto mide entre (1 − v) y (1 + v) veces `size`.
+    sizeVariation: { label: "Variación de tamaño", min: 0, max: 0.9, step: 0.01, integer: false },
+    // Brillo: mezcla entre "todos iguales" y una distribución sesgada (muchos
+    // tenues y pocos muy brillantes, de 0 a 3 veces), que hace que "chispee".
+    brightnessVariation: {
+      label: "Variación de brillo",
+      min: 0,
+      max: 1,
+      step: 0.01,
+      integer: false,
+    },
     // 0 = sin halo (spec "Halo y polvo de fondo").
     haloDensity: { label: "Densidad del halo", min: 0, max: 1, step: 0.01, integer: false },
-    // En fracciones del radio de la cáscara.
-    jitter: { label: "Irregularidad", min: 0, max: 0.05, step: 0.001, integer: false },
+    // Hasta dónde llega el halo, en radios de la cáscara.
+    haloReach: { label: "Alcance del halo", min: 1.1, max: 1.8, step: 0.01, integer: false },
+    // En fracciones del radio de la cáscara. Con muchos puntos, la red de
+    // Fibonacci forma espirales visibles; un jitter cercano a la mitad de la
+    // separación entre puntos las rompe.
+    jitter: { label: "Irregularidad", min: 0, max: 0.08, step: 0.001, integer: false },
   },
   cloud: {
     count: { label: "Partículas", min: 1000, max: 20000, step: 500, integer: true },
@@ -65,6 +84,8 @@ const RANGES = {
   light: {
     // Dirección de la luz en pantalla: 0° = derecha, 90° = arriba, 135° = arriba a la izquierda.
     angleDeg: { label: "Dirección de la luz (°)", min: 0, max: 360, step: 1, integer: false },
+    // Brillo del lado opuesto a la luz, relativo al lado iluminado (1 = igual).
+    shadeLevel: { label: "Brillo del lado en sombra", min: 0, max: 1, step: 0.01, integer: false },
   },
   cards: {
     lingerMs: {
@@ -93,12 +114,16 @@ const DEFAULTS = {
   version: 1,
   seed: 7,
   shell: {
-    count: 2600,
-    size: 1.6,
-    brightness: 0.55,
-    rimIntensity: 1.4,
-    haloDensity: 0.35,
-    jitter: 0.01,
+    count: 12000,
+    size: 1,
+    brightness: 1,
+    rimIntensity: 3,
+    rimPower: 2,
+    sizeVariation: 0.5,
+    brightnessVariation: 0.7,
+    haloDensity: 0.85,
+    haloReach: 1.4,
+    jitter: 0.015,
   },
   cloud: {
     count: 9000,
@@ -110,7 +135,7 @@ const DEFAULTS = {
     amplitude: 0.12,
     radius: 0.45,
   },
-  light: { angleDeg: 135 },
+  light: { angleDeg: 135, shadeLevel: 0.25 },
   cards: { lingerMs: 4000, maxVisible: 4 },
   render: { maxDpr: 2 },
 };
@@ -140,7 +165,14 @@ export const sphereConfigSchema = z.strictObject({
       size: numberField(RANGES.shell.size, DEFAULTS.shell.size),
       brightness: numberField(RANGES.shell.brightness, DEFAULTS.shell.brightness),
       rimIntensity: numberField(RANGES.shell.rimIntensity, DEFAULTS.shell.rimIntensity),
+      rimPower: numberField(RANGES.shell.rimPower, DEFAULTS.shell.rimPower),
+      sizeVariation: numberField(RANGES.shell.sizeVariation, DEFAULTS.shell.sizeVariation),
+      brightnessVariation: numberField(
+        RANGES.shell.brightnessVariation,
+        DEFAULTS.shell.brightnessVariation,
+      ),
       haloDensity: numberField(RANGES.shell.haloDensity, DEFAULTS.shell.haloDensity),
+      haloReach: numberField(RANGES.shell.haloReach, DEFAULTS.shell.haloReach),
       jitter: numberField(RANGES.shell.jitter, DEFAULTS.shell.jitter),
     })
     .prefault({}),
@@ -159,6 +191,7 @@ export const sphereConfigSchema = z.strictObject({
   light: z
     .strictObject({
       angleDeg: numberField(RANGES.light.angleDeg, DEFAULTS.light.angleDeg),
+      shadeLevel: numberField(RANGES.light.shadeLevel, DEFAULTS.light.shadeLevel),
     })
     .prefault({}),
   cards: z
@@ -193,7 +226,7 @@ export type ConfigPath =
   | "seed"
   | { [S in ConfigSection]: `${S}.${keyof SphereConfig[S] & string}` }[ConfigSection];
 
-/** Grupos del panel (tarea 3.2). */
+/** Grupos del panel (tarea 4.2). */
 export type ControlGroup = "shell" | "cloud" | "light" | "advanced";
 
 export interface ControlDescriptor extends NumberRange {
@@ -215,7 +248,11 @@ export const CONTROL_DESCRIPTORS: readonly ControlDescriptor[] = [
   control("shell.size", "shell", RANGES.shell.size),
   control("shell.brightness", "shell", RANGES.shell.brightness),
   control("shell.rimIntensity", "shell", RANGES.shell.rimIntensity),
+  control("shell.rimPower", "shell", RANGES.shell.rimPower),
+  control("shell.sizeVariation", "shell", RANGES.shell.sizeVariation),
+  control("shell.brightnessVariation", "shell", RANGES.shell.brightnessVariation),
   control("shell.haloDensity", "shell", RANGES.shell.haloDensity),
+  control("shell.haloReach", "shell", RANGES.shell.haloReach),
   control("shell.jitter", "shell", RANGES.shell.jitter),
   control("cloud.count", "cloud", RANGES.cloud.count),
   control("cloud.size", "cloud", RANGES.cloud.size),
@@ -226,6 +263,7 @@ export const CONTROL_DESCRIPTORS: readonly ControlDescriptor[] = [
   control("cloud.amplitude", "cloud", RANGES.cloud.amplitude),
   control("cloud.radius", "cloud", RANGES.cloud.radius),
   control("light.angleDeg", "light", RANGES.light.angleDeg),
+  control("light.shadeLevel", "light", RANGES.light.shadeLevel),
   control("seed", "advanced", RANGES.seed),
   control("cards.lingerMs", "advanced", RANGES.cards.lingerMs),
   control("cards.maxVisible", "advanced", RANGES.cards.maxVisible),

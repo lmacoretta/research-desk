@@ -114,7 +114,7 @@ app/
 
 - **Seis capas, un objeto `THREE.Points` y un draw call cada una:** cáscara, ambiente (halo + polvo, distinguidos por un atributo), nube, partículas que suben, ráfagas y tentáculos. Las ráfagas y los tentáculos usan un *pool* fijo de partículas cada uno.
 - Los objetos se crean de forma imperativa (`useMemo` → `new THREE.Points(geometry, new THREE.ShaderMaterial(...))`), se montan con `<primitive object>` y se liberan con `dispose()` en el cleanup del efecto. **Por qué:** el dispose queda explícito (requisito de liberación de recursos), se usan los tipos de `three` en lugar de los elementos JSX intrínsecos de R3F, y se evitan falsos positivos de `react/no-unknown-property` en lint.
-- Cámara en perspectiva fija, sin controles. La esfera ocupa alrededor del 40 % del lado menor del contenedor, para dejar lugar a las tarjetas.
+- Cámara en perspectiva fija, sin controles. La esfera ocupa alrededor del **68 %** del lado menor del contenedor. (El valor inicial era 40 %, para dejar lugar a las tarjetas; el usuario lo subió el 2026-12-04 después de compararlo con la referencia, en la que la esfera domina la pantalla. Dónde van las tarjetas se resuelve en la tarea 6.2.)
 - **Reloj propio:** cada cuadro suma `phase += flowSpeed * min(delta, 1/30)`. La fase se acumula en la CPU y se pasa como uniform, en lugar de usar `time * speed` en el shader. Así, cambiar la velocidad (por estado o desde el panel) no produce saltos, y volver de una pestaña oculta tampoco.
 - **Pausa:** `frameloop` pasa a `"never"` con `document.visibilityState === "hidden"`, y vuelve a `"always"` al recuperar la visibilidad. Con movimiento reducido es `"demand"`, con un `invalidate()` por cada cambio de props.
 - `dpr={[1, config.render.maxDpr]}` (R3F recorta al `devicePixelRatio` real). Opciones de WebGL: `antialias: false` (los puntos son redondos por shader), `alpha: true` y `powerPreference: "default"`.
@@ -124,8 +124,11 @@ app/
 ### 6. Cáscara, contorno, halo y polvo
 
 - **Distribución:** red de Fibonacci (espiral áurea) sobre la esfera, con jitter tangencial chico generado con un PRNG con seed (`config.seed`). Distribuye los puntos de forma pareja, sin los polos densos de una grilla de latitud y longitud.
-- **Contorno (en el vertex shader):** se calcula la normal en espacio de vista `n` y un término de Fresnel `rim = pow(1 - |n.z|, k)`. El color mezcla dos tonos según `dot(n.xy, lightDir)`: hacia la luz (arriba a la izquierda por defecto), blanco con tinte amarillo; del lado opuesto, naranja/rojo anaranjado. El brillo es `base + rim * rimIntensity`. Las partículas del hemisferio trasero se atenúan, para que el interior se vea tenue y el borde, brillante.
-- **Halo:** partículas sueltas en una banda de 1.02 a 1.15 veces el radio, concentradas hacia el arco superior; la densidad la fija `config.shell.haloDensity`. **Polvo:** puntos muy tenues distribuidos en un volumen detrás de la esfera.
+- **Contorno (en el vertex shader):** se calcula la normal en espacio de vista `n` y un término de Fresnel `rim = pow(1 - |dot(n, v)|, k)`, con `v` la dirección del punto hacia la cámara. (Al implementarlo se usó `v` en lugar de `n.z`: con perspectiva, el contorno visible no está exactamente en `n.z = 0`.) El color mezcla dos tonos según `dot(n.xy, lightDir)`: hacia la luz (arriba a la izquierda por defecto), blanco con tinte amarillo; del lado opuesto, naranja/rojo anaranjado. El brillo es `base + rim * rimIntensity`. Las partículas del hemisferio trasero se atenúan, para que el interior se vea tenue y el borde, brillante.
+- **Halo:** partículas sueltas y finas alrededor de todo el contorno, en una banda de 1.02 a `config.shell.haloReach` (por defecto 1.4) veces el radio, más densas cerca del borde y que se desvanecen al alejarse. La densidad la fija `config.shell.haloDensity`. Que sea más denso del lado de la luz lo decide el shader: cada partícula tiene un umbral aleatorio y se ve si queda por debajo de la densidad de su lado. Así sigue a la luz sin rearmar la geometría. (Ajustado dos veces el 2026-12-04 a pedido del usuario: la primera versión era una mancha arriba, y la segunda cubría solo el arco superior.)
+- **Variación por partícula:** cada punto de la cáscara lleva dos números aleatorios con seed (atributo `aRandom`), para el tamaño y el brillo. Cuánto se nota lo deciden `shell.sizeVariation` y `shell.brightnessVariation` (uniforms). El brillo usa `mix(1, 3·r², v)`: media 1, la mayoría tenue y unos pocos muy brillantes ("chispean").
+- **Contorno, ancho y caída:** el exponente del Fresnel es `shell.rimPower`, y el brillo cae hacia el lado opuesto a la luz hasta `light.shadeLevel`, con un `smoothstep`.
+- **Jitter:** el tangencial llega a `jitter · R` y rompe el patrón en espiral de la red; el radial queda en `jitter/4 · R`, para no desdibujar el contorno. **Polvo:** puntos muy tenues distribuidos en un volumen detrás de la esfera.
 - La cáscara no rota.
 
 ### 7. Nube interior: campo de flujo — **APROBADA: opción A** (usuario, 2026-12-04)
@@ -225,11 +228,14 @@ Consultado en el registro de npm el 2026-12-04:
 SphereConfig = {
   version: 1,
   seed: number,                                   // entero; hace reproducible la geometría
-  shell:  { count, size, brightness, rimIntensity, haloDensity, jitter },
+  shell:  { count, size, brightness, rimIntensity, rimPower,
+            sizeVariation, brightnessVariation,          // variación por partícula (Decisión 6)
+            haloDensity, haloReach, jitter },
   cloud:  { count, size, brightness, flowSpeed, noiseScale, drift,
             amplitude,                            // desplazamiento por curl, en fracciones del radio de la cáscara
             radius },                             // radio del volumen base / radio de la cáscara; tope 0.6 (Decisión 7)
-  light:  { angleDeg },                           // dirección en pantalla; 135° = arriba a la izquierda
+  light:  { angleDeg,                             // dirección en pantalla; 135° = arriba a la izquierda
+            shadeLevel },                         // brillo del lado opuesto a la luz
   cards:  { lingerMs, maxVisible },
   render: { maxDpr },
 }

@@ -14,7 +14,7 @@
 
 ### El mapa: cómo llega un número de la config a un píxel
 
-Esta sección arma la primera mitad del camino. Las flechas punteadas son lo que llega en las secciones 4 a 6.
+Esta sección arma la primera mitad del camino. Las flechas punteadas son lo que llega en las secciones 3, 5 y 6.
 
 ```mermaid
 flowchart LR
@@ -49,9 +49,9 @@ En una línea, con una analogía de React:
   - **Cámara (`PerspectiveCamera`):** desde dónde y con qué campo de visión (`fov`) se mira. En perspectiva, lo lejano se ve más chico.
   - **Renderer (`WebGLRenderer`):** el que toma escena y cámara y dibuja en el canvas en cada cuadro. Es lo que más pesa de Three.js, y por eso usé ese nombre para buscar si Three.js llegó a un bundle.
 - **Geometría y material:** un objeto visible es una geometría (los datos de los vértices: posiciones, colores…) más un material (cómo se pinta). En esta esfera, cada capa va a ser un `THREE.Points`: una geometría con N posiciones y un material con shaders propios. Eso es un solo objeto y un solo *draw call* (una orden de dibujo a la GPU) para miles de partículas.
-- **`BufferAttribute`:** la forma en que una geometría guarda un dato por vértice. Es un array tipado plano (`Float32Array`) más cuántos números forman cada elemento (3 para `x, y, z`). `geometry.ts` ya devuelve exactamente ese formato: `[x0, y0, z0, x1, y1, z1, …]`. En la sección 4 se pasa tal cual, sin copiar.
+- **`BufferAttribute`:** la forma en que una geometría guarda un dato por vértice. Es un array tipado plano (`Float32Array`) más cuántos números forman cada elemento (3 para `x, y, z`). `geometry.ts` ya devuelve exactamente ese formato: `[x0, y0, z0, x1, y1, z1, …]`. En la sección 3 se pasa tal cual, sin copiar.
 - **Uniform:** un valor igual para todos los vértices de un draw call, como la dirección de la luz, la fase del ruido o el brillo. Si un atributo es un dato por fila, un uniform es una constante global de esa pasada. Cambiar un uniform es barato; cambiar un buffer de 10 000 puntos, no tanto. Por eso la config va a mover uniforms siempre que se pueda.
-- **Shaders:** son programas en GLSL que corren en la GPU. El vertex shader ubica cada punto y el fragment shader lo pinta. Todavía no hay ninguno: aparecen en la sección 4, y ahí los comento línea por línea.
+- **Shaders:** son programas en GLSL que corren en la GPU. El vertex shader ubica cada punto y el fragment shader lo pinta. Todavía no hay ninguno: aparecen en la sección 3, y ahí los comento línea por línea.
 - **Blending aditivo:** cuando dos partículas se superponen, sus colores se suman. Así se ve el brillo de "luz" sin postprocesado, aunque también satura rápido. La sección 5 lo mide.
 
 ### React Three Fiber (R3F)

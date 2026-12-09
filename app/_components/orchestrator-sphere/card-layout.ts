@@ -1,8 +1,20 @@
 /*
- * Ubicación de las tarjetas de pasos (Decisión 11 del design). Por ahora solo
- * el radio de la esfera en pantalla; la ubicación sin superposición llega en
- * la tarea 6.2. Todo en píxeles del contenedor y sin tocar el DOM.
+ * Ubicación de las tarjetas de pasos (Decisión 11 del design). Por ahora, el
+ * radio de la esfera en pantalla y su inversa (la distancia de la cámara que
+ * usa la escena); la ubicación sin superposición llega en la tarea 6.2. Todo
+ * en píxeles del contenedor y sin tocar el DOM.
  */
+
+/** Campo de visión vertical de la cámara de la escena, en grados. */
+export const CAMERA_FOV_DEG = 30;
+
+/**
+ * Diámetro de la esfera en pantalla, como fracción del lado menor del
+ * contenedor (Decisión 5: ~68 %, ajustado por el usuario el 2026-12-04; antes
+ * era 40 %). Dónde van las tarjetas con una esfera tan grande se resuelve en la
+ * tarea 6.2. Es la misma proporción que usa el fallback SVG.
+ */
+export const SPHERE_DIAMETER_FRACTION = 0.68;
 
 export interface PerspectiveView {
   /** Radio de la esfera en unidades de la escena. */
@@ -34,4 +46,33 @@ export function sphereScreenRadius(view: PerspectiveView): number {
   const halfFov = (fovDeg * Math.PI) / 360;
   const halfAngle = Math.asin(sphereRadius / cameraDistance);
   return (Math.tan(halfAngle) / Math.tan(halfFov)) * (viewportHeight / 2);
+}
+
+export interface CameraFit {
+  sphereRadius: number;
+  fovDeg: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  /** Diámetro buscado de la esfera, como fracción del lado menor. */
+  diameterFraction: number;
+}
+
+/**
+ * Distancia de la cámara al centro para que la esfera ocupe
+ * `diameterFraction` del lado menor del contenedor. Es la inversa de
+ * `sphereScreenRadius`: de `r_px = tan(asin(R/d)) / tan(fov/2) · h/2` se
+ * despeja `d = R / sin(atan(r_px · tan(fov/2) / (h/2)))`.
+ *
+ * Con un contenedor sin tamaño (todavía sin layout) devuelve la distancia de
+ * un contenedor cuadrado, para no dividir por cero.
+ */
+export function cameraDistanceForFit(fit: CameraFit): number {
+  const { sphereRadius, fovDeg, diameterFraction } = fit;
+  const sized = fit.viewportWidth > 0 && fit.viewportHeight > 0;
+  const width = sized ? fit.viewportWidth : 1;
+  const height = sized ? fit.viewportHeight : 1;
+  const targetRadiusPx = (diameterFraction * Math.min(width, height)) / 2;
+  const halfFov = (fovDeg * Math.PI) / 360;
+  const tanHalfAngle = (targetRadiusPx * Math.tan(halfFov)) / (height / 2);
+  return sphereRadius / Math.sin(Math.atan(tanHalfAngle));
 }

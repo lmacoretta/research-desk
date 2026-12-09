@@ -33,7 +33,7 @@ Cada paso MUST tener un `id` estable, un `text` y un `status` (`running` | `done
 - **THEN** el componente lo trata como un avance del mismo paso, no como un paso nuevo
 
 ### Requirement: Cáscara de partículas
-La esfera MUST tener una cáscara formada por una malla pareja de partículas chicas y redondas sobre la superficie, con una leve irregularidad de posición. La cáscara MUST verse prácticamente estática: cualquier rotación debe ser imperceptible (≤ 1° por minuto) o nula.
+La esfera MUST tener una cáscara formada por una malla pareja de partículas chicas y redondas sobre la superficie, con una irregularidad de posición suficiente para que no se vea el patrón de la red, y con variación de tamaño y brillo entre partículas (configurable). La cáscara MUST verse prácticamente estática: cualquier rotación debe ser imperceptible (≤ 1° por minuto) o nula.
 
 #### Scenario: Distribución pareja
 - **WHEN** se observa la cáscara con la configuración por defecto
@@ -51,7 +51,7 @@ Las partículas de la cáscara MUST ser blancas y tenues hacia el centro de la v
 - **THEN** el contorno superior izquierdo se ve blanco amarillento, el inferior derecho naranja, y el interior de la cáscara más tenue que el contorno
 
 ### Requirement: Halo y polvo de fondo
-Además de la cáscara, el componente MUST mostrar algunas partículas sueltas alrededor del borde superior (halo) y un polvo de fondo muy tenue en toda el área. La densidad del halo MUST salir de `config`.
+Además de la cáscara, el componente MUST mostrar partículas sueltas alrededor del contorno (halo), más densas del lado de la luz y que se desvanecen al alejarse de la esfera, y un polvo de fondo muy tenue en toda el área. La densidad y el alcance del halo MUST salir de `config`.
 
 #### Scenario: Halo en cero
 - **WHEN** `config` fija la densidad del halo en 0

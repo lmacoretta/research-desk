@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { SPHERE_DIAMETER_FRACTION } from "./card-layout";
 import { DEFAULT_SPHERE_CONFIG } from "./config";
 import { SphereFallback } from "./sphere-fallback";
 
@@ -29,6 +30,14 @@ describe("SphereFallback", () => {
     const markup = renderToStaticMarkup(<SphereFallback config={config} />);
     assert.match(markup, /^<svg[^>]*aria-hidden="true"/);
     assert.match(markup, /^<svg[^>]*focusable="false"/);
+  });
+
+  it("la esfera ocupa la misma fracción del lado que en la escena", () => {
+    const markup = renderToStaticMarkup(<SphereFallback config={config} />);
+    const viewBox = markup.match(/viewBox="([^"]+)"/)?.[1].split(" ").map(Number);
+    assert.ok(viewBox);
+    // La cáscara mide 2 radios; el lado del viewBox es viewBox[2].
+    assert.ok(Math.abs(2 / viewBox[2] - SPHERE_DIAMETER_FRACTION) < 1e-9);
   });
 
   it("otra seed cambia el dibujo", () => {

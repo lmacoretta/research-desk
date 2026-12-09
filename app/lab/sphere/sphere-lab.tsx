@@ -13,7 +13,7 @@ import {
 /*
  * Estado del lab. Por ahora solo renderiza la esfera en `idle` con la config
  * por defecto; el panel de controles, los estados y los pasos simulados
- * llegan en la sección 3. El lab le pasa a la esfera solo `state`, `steps` y
+ * llegan en la sección 4. El lab le pasa a la esfera solo `state`, `steps` y
  * `config` (spec sphere-lab, "Uso del componente reutilizable").
  */
 

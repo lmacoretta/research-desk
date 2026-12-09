@@ -15,19 +15,32 @@ import type { SphereConfig } from "./config";
 
 export const SHELL_RADIUS = 1;
 
-/** Banda del halo, en múltiplos del radio de la cáscara (Decisión 6). */
+/**
+ * Borde interno de la banda del halo, en múltiplos del radio de la cáscara
+ * (Decisión 6). El externo es `config.shell.haloReach`: las partículas
+ * lejanas son pocas y el shader las desvanece.
+ */
 export const HALO_INNER = 1.02;
-export const HALO_OUTER = 1.15;
 
-/** Halo con `haloDensity: 1`; con 0 no hay halo. */
-export const HALO_MAX_COUNT = 600;
+/**
+ * Halo con `haloDensity: 1`; con 0 no hay halo. Rodea toda la esfera, y el
+ * shader oculta buena parte del lado en sombra: por eso son tantas.
+ */
+export const HALO_MAX_COUNT = 3000;
 
 /** Polvo de fondo: fijo, no configurable. */
 export const DUST_COUNT = 400;
 
 // Cada capa usa su propia secuencia aleatoria, derivada de la seed global,
 // para que cambiar la cantidad de una capa no mueva los puntos de otra.
-const LAYER_SALT = { shell: 0x5eed1, cloud: 0xc10d2, halo: 0x4a103, dust: 0xd0574 } as const;
+const LAYER_SALT = {
+  shell: 0x5eed1,
+  shellVariation: 0x5a11d,
+  cloud: 0xc10d2,
+  halo: 0x4a103,
+  dust: 0xd0574,
+  ambientVariation: 0xa4b1e,
+} as const;
 
 /**
  * PRNG mulberry32: 32 bits de estado, rápido y suficiente para posiciones
@@ -66,7 +79,7 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
  * latitud y longitud.
  *
  * El jitter mueve cada punto hasta `jitter · R` en el plano tangente (la
- * irregularidad que se ve) y hasta `jitter/2 · R` en dirección radial, así que
+ * irregularidad que se ve) y hasta `jitter/4 · R` en dirección radial, así que
  * la distancia al centro queda en `R ± jitter · R`.
  */
 export function shellPositions(
@@ -89,7 +102,9 @@ export function shellPositions(
 
     const angle = 2 * Math.PI * random();
     const tangential = jitter * Math.sqrt(random()); // uniforme en el disco de radio `jitter`
-    const radial = (random() * 2 - 1) * (jitter / 2);
+    // Radial más chico que el tangencial: el tangencial rompe el patrón en
+    // espiral de la red, y el radial, si es grande, desdibuja el contorno.
+    const radial = (random() * 2 - 1) * (jitter / 4);
 
     const a = tangential * Math.cos(angle);
     const b = tangential * Math.sin(angle);
@@ -140,23 +155,47 @@ export function cloudPositions(
 }
 
 /**
- * Halo: partículas sueltas en la banda de `HALO_INNER` a `HALO_OUTER` veces el
- * radio, concentradas en el arco superior del contorno (cerca del plano
- * `z = 0`, que es el borde visto desde la cámara, y con `y > 0`).
+ * Variación por partícula de la cáscara: dos números en [0, 1) por punto, el
+ * primero para el tamaño y el segundo para el brillo. Dependen solo de `seed`
+ * y `count`; cuánto se nota la variación lo deciden uniforms
+ * (`sizeVariation`, `brightnessVariation`), así que ajustarla no rearma nada.
  */
-export function haloPositions(
-  config: Pick<SphereConfig, "seed"> & { shell: Pick<SphereConfig["shell"], "haloDensity"> },
+export function shellVariation(
+  config: Pick<SphereConfig, "seed"> & { shell: Pick<SphereConfig["shell"], "count"> },
 ): Float32Array {
+  const random = layerRandom(config.seed, "shellVariation");
+  const out = new Float32Array(config.shell.count * 2);
+  for (let i = 0; i < out.length; i++) out[i] = random();
+  return out;
+}
+
+export type HaloInput = Pick<SphereConfig, "seed"> & {
+  shell: Pick<SphereConfig["shell"], "haloDensity" | "haloReach">;
+};
+
+/**
+ * Halo: partículas sueltas alrededor de todo el contorno, en la banda de
+ * `HALO_INNER` a `haloReach` veces el radio (cerca del plano `z = 0`, que es el
+ * borde visto desde la cámara).
+ *
+ * - Ángulo: parejo en los 360°. Que sea más denso del lado de la luz lo decide
+ *   el shader (ver `ambientBuffers`), así sigue a la luz sin rearmar nada.
+ * - Radio: más denso cerca del borde de la esfera (`u²` concentra los valores
+ *   cerca de 0). El shader además baja el brillo al alejarse.
+ */
+export function haloPositions(config: HaloInput): Float32Array {
   const count = haloCount(config.shell.haloDensity);
+  const outer = config.shell.haloReach;
   const random = layerRandom(config.seed, "halo");
   const out = new Float32Array(count * 3);
 
   for (let i = 0; i < count; i++) {
-    // Ángulo en pantalla alrededor de 90° (arriba), con desvío de ~35°.
-    const phi = Math.PI / 2 + gaussian(random) * 0.6;
-    const depth = gaussian(random) * 0.2;
+    const phi = 2 * Math.PI * random();
+    // Poca profundidad: un punto muy adelante o atrás se proyecta dentro del disco.
+    const depth = gaussian(random) * 0.08;
     const dir = normalize([Math.cos(phi), Math.sin(phi), depth]);
-    const r = SHELL_RADIUS * (HALO_INNER + (HALO_OUTER - HALO_INNER) * random());
+    const u = random();
+    const r = SHELL_RADIUS * (HALO_INNER + (outer - HALO_INNER) * u * u);
     out[i * 3] = dir[0] * r;
     out[i * 3 + 1] = dir[1] * r;
     out[i * 3 + 2] = dir[2] * r;
@@ -178,6 +217,46 @@ export function dustPositions(config: Pick<SphereConfig, "seed">): Float32Array 
     out[i * 3 + 2] = -1.5 - random() * 3;
   }
   return out;
+}
+
+/** Valor del atributo `aKind` de la capa de ambiente, por tipo de partícula. */
+export const AMBIENT_KIND = { halo: 0, dust: 1 } as const;
+
+export interface AmbientBuffers {
+  /** Posiciones: primero el halo, después el polvo. */
+  positions: Float32Array;
+  /** Un valor de `AMBIENT_KIND` por partícula. */
+  kinds: Float32Array;
+  /**
+   * Un número en [0, 1) por partícula. En el halo es su umbral de
+   * visibilidad: el shader la muestra si queda por debajo de la densidad de su
+   * lado (alta hacia la luz, baja en la sombra).
+   */
+  randoms: Float32Array;
+}
+
+/**
+ * Capa de ambiente: halo y polvo en un solo buffer (un solo draw call), con un
+ * atributo que dice de qué tipo es cada partícula, así el shader las pinta
+ * distinto. Con `haloDensity: 0` solo queda el polvo.
+ */
+export function ambientBuffers(config: HaloInput): AmbientBuffers {
+  const halo = haloPositions(config);
+  const dust = dustPositions(config);
+  const positions = new Float32Array(halo.length + dust.length);
+  positions.set(halo, 0);
+  positions.set(dust, halo.length);
+
+  const haloTotal = halo.length / 3;
+  const total = haloTotal + DUST_COUNT;
+  const kinds = new Float32Array(total);
+  kinds.fill(AMBIENT_KIND.halo, 0, haloTotal);
+  kinds.fill(AMBIENT_KIND.dust, haloTotal);
+
+  const random = layerRandom(config.seed, "ambientVariation");
+  const randoms = new Float32Array(total);
+  for (let i = 0; i < total; i++) randoms[i] = random();
+  return { positions, kinds, randoms };
 }
 
 function cross(a: readonly number[], b: readonly number[]): number[] {

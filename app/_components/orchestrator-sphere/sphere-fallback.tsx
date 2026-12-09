@@ -3,8 +3,9 @@ import { useMemo } from "react";
 import { cn } from "@/components/utils";
 
 import type { SphereConfig } from "./config";
+import { SPHERE_DIAMETER_FRACTION } from "./card-layout";
 import { cloudPositions, shellPositions } from "./geometry";
-import { CLOUD_GRADIENT, PALETTE } from "./palette";
+import { CLOUD_GRADIENT, PALETTE, RIM_LIGHT, RIM_SHADE } from "./palette";
 
 /*
  * Esfera estática en SVG (Decisión 12 del design): se ve mientras carga el
@@ -12,16 +13,16 @@ import { CLOUD_GRADIENT, PALETTE } from "./palette";
  * con seed que la escena, así que es determinista: el HTML del servidor y el
  * del cliente coinciden (sin errores de hidratación). No carga assets remotos.
  *
- * Proyección ortográfica (se descarta `z`), con la esfera en el 40 % del lado
- * menor: el `viewBox` mide 5 radios y `preserveAspectRatio` centra.
+ * Proyección ortográfica (se descarta `z`), con la esfera en la misma fracción
+ * del lado menor que en la escena (`SPHERE_DIAMETER_FRACTION`);
+ * `preserveAspectRatio` centra.
  */
 
 const SHELL_POINTS = 400;
 const CLOUD_POINTS = 260;
-const VIEW = 2.5; // medio lado del viewBox, en radios de la cáscara
-
-/** Blanco con un leve tinte amarillo: el lado del contorno hacia la luz. */
-const RIM_LIGHT = "#fff4d6";
+// Medio lado del viewBox, en radios de la cáscara: el diámetro (2 radios)
+// ocupa `SPHERE_DIAMETER_FRACTION` del lado (2 · VIEW).
+const VIEW = 1 / SPHERE_DIAMETER_FRACTION;
 
 type Rgb = [number, number, number];
 
@@ -63,14 +64,16 @@ export function buildDots({ seed, jitter, radius, angleDeg }: FallbackInput): Do
   const angle = (angleDeg * Math.PI) / 180;
   const light = [Math.cos(angle), Math.sin(angle)];
   const lit = hexToRgb(RIM_LIGHT);
-  const shade = hexToRgb(PALETTE.orange);
+  const shade = hexToRgb(RIM_SHADE);
   const dots: Dot[] = [];
 
   const shell = shellPositions({ seed, shell: { count: SHELL_POINTS, jitter } });
   for (let i = 0; i < shell.length; i += 3) {
     const [x, y, z] = [shell[i], shell[i + 1], shell[i + 2]];
-    // Fresnel aproximado: más brillo cuanto más de costado mira el punto.
-    const rim = (1 - Math.abs(z)) ** 2.5;
+    // Fresnel aproximado: más brillo cuanto más de costado mira el punto. Se
+    // usa la normal (posición normalizada): con jitter, un punto puede quedar
+    // a más de 1 radio, y `1 - |z|` negativo elevado a 2.5 da NaN.
+    const rim = (1 - Math.abs(z) / Math.hypot(x, y, z)) ** 2.5;
     // Dos tonos según de qué lado de la luz está el punto en pantalla.
     const facing = (x * light[0] + y * light[1]) / Math.max(Math.hypot(x, y), 1e-6);
     const back = z < 0 ? 0.35 : 1; // hemisferio trasero atenuado
