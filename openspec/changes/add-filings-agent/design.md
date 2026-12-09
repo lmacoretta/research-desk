@@ -43,10 +43,10 @@ lib/
   agents/
     core/                       # harness (Decisión 2)
       definition.ts             # AgentDefinition<...>: lo que aporta cada agente
-      agent.ts                  # createAgent(definition, ctx) → ToolLoopAgent; citable()
+      agent.ts                  # createAgentSettings(), createAgentTools(), citable(); el ToolLoopAgent lo construye cada agente
       run.ts                    # runAgent(): trace raíz, stream + completion, isPartial, registros
       verify.ts                 # verifyCitations(): índice por toolCallId, comparación exacta, unavailable sin duplicados
-      ui-stream.ts              # toAgentUIStream(): sin texto estructurado, redacción de errores, data-answer
+      ui-stream.ts              # finishAgentUIStream(): sin texto estructurado, redacción de errores, data-answer
       route.ts                  # createAgentRoute(): body zod, correlationId, errores genéricos, after(forceFlush)
       request.ts                # questionRequestSchema(maxChars)
       log.ts                    # describeError(), logAgentError(agentId, …)
@@ -68,10 +68,10 @@ lib/
     normalize.ts                # companyfacts → FinancialDataset (todo lo anterior junto)
     schemas.ts                  # métricas, estados por dato, procedencia, resultado de la herramienta
     tools.ts                    # createFilingsTools(source, opts) → { getFinancials }
-  evals/                        # runner compartido (Decisión 13)
 app/api/agents/filings/route.ts
 scripts/try-filings-agent.ts
 scripts/gen-sec-fixtures.mjs
+evals/core/                     # runner compartido y guard de red (Decisión 13)
 evals/market-data/…             # los casos y checks actuales, movidos
 evals/filings/…                 # casos y checks de Filings
 evals/fixtures/sec/…            # companyfacts recortados + mapa de tickers
@@ -94,20 +94,32 @@ Opciones:
 Elegida: **B**. Lo que cada agente aporta (`AgentDefinition`):
 - `id`, que se usa como `functionId` y en los logs, y `traceName`. Market Data conserva `market-data-agent` y `answer-market-data-question`.
 - `buildInstructions(referenceDate)`.
-- `createTools(ctx)`: devuelve las herramientas y sus esquemas de input, que el redactor de errores de UI también necesita.
+- `createTools(source, now)`: las herramientas, con la fuente y el reloj de la consulta.
+- `createInputSchemas(now)`: los esquemas de input por herramienta, que el redactor de errores de UI también necesita. Un test de la definición verifica que tienen las mismas claves que las herramientas.
 - `modelOutput`: nombre, descripción y esquema zod para `Output.object`.
 - `finalize(modelOutput, toolResults)`: la verificación propia, que devuelve la respuesta sin `isPartial`. Market Data mete acá `verifySources` con sus `changes` y marcadores. Filings, su verificación por celda.
 - `answerSchema`: valida la respuesta final, incluido `isPartial`.
-- `toolErrorForInvalidInput(toolName, input)`: el mapeo de un input rechazado a un `ToolError`.
 - `limits`: `maxSteps`, `maxOutputTokens` y `maxQuestionChars`.
-- `getModel()`.
+- `getModel()` y `getSource()`.
+
+Ajuste al implementar: el mapeo de un input rechazado a un `ToolError` no lo aporta cada agente. El harness revalida el input con el esquema de la herramienta y usa `toolErrorFromInputIssues` de `lib/tools/`, que ya era genérico.
 
 El harness no conoce ningún campo de la respuesta salvo `isPartial`. `verifyCitations` es una ayuda opcional que da el patrón común:
-- un índice de resultados `ok: true` por `toolCallId`, validados con el esquema de resultado del agente;
+- un índice de resultados `ok: true` por `toolCallId`, validados con el esquema de resultado del agente (`indexSuccessfulResults`);
+- el chequeo de que el resultado citado es del mismo ticker;
 - la comparación numérica exacta (`sameNumber`);
-- la acumulación de `unavailable` sin duplicar por ticker y etiqueta.
+- la acumulación de `unavailable` sin duplicar por ticker y etiqueta (`createUnavailableList`).
 
-Cada agente le pasa su `resolve(result, cita)` → `{ kind: "value" | "unavailable" | "invalid" }` y su `toSource(result, cita)`.
+Cada agente le pasa su `read(result, cita)` → `number | { kind: "missing", reason } | { kind: "invalid" }`, su `labelOf(cita)` y su `toVerified(cita, result)`.
+
+**Construcción del `ToolLoopAgent` (ajuste al implementar, confirmado por el usuario).** El plan era un `createAgent(definition, ctx)` genérico que devolviera el `ToolLoopAgent`. No compila sin aserciones: los settings del SDK tienen un tipo condicional sobre las herramientas que TypeScript no puede resolver cuando las herramientas son un parámetro genérico. Tras dos intentos se eligió:
+- `core/agent.ts` arma todo lo común sin las herramientas (`createAgentSettings`: modelo, instrucciones, `stopWhen`, `Output.object`, `prepareStep` del último paso, telemetría) y las herramientas citables por separado (`createAgentTools`);
+- cada agente hace `new ToolLoopAgent({ ...createAgentSettings(def, opts), tools: createAgentTools(def, opts) })` con sus tipos concretos, en tres líneas;
+- `runAgent` recibe esa función de construcción.
+
+Así no hay `as` ni `any`, e `InferAgentUIMessage` sigue infiriendo los tipos de cada agente. El costo es que cada agente repite esas tres líneas.
+
+Mismo motivo en `core/ui-stream.ts`: TypeScript no puede construir un chunk de un tipo de mensaje genérico, así que el agente pasa ya tipados los tres chunks que escribe el harness (`data-answer`, `finish`, `error`).
 
 Costo de B, explícito:
 - Tipos genéricos más difíciles de leer, cuando hoy cada archivo está tipado a mano.
@@ -338,7 +350,7 @@ Alternativa: que el modelo escriba la etiqueta, como en Market Data. Se descarta
 
 ### 13. Evals por agente
 
-- **Runner compartido** (`lib/evals/` o `evals/core/`): loop secuencial, tabla, fallas, total, tokens, código de salida, tracing en el entorno `eval` y guard de red. El guard bloquea y cuenta cualquier `fetch` a `finnhub.io`, `sec.gov` y sus subdominios. Si el contador no es cero, la corrida falla.
+- **Runner compartido** (`evals/core/`): loop secuencial, tabla, fallas, total, tokens, código de salida, tracing en el entorno `eval` y guard de red. El guard bloquea y cuenta cualquier `fetch` a `finnhub.io`, `sec.gov` y sus subdominios. Si el contador no es cero, la corrida falla.
 - **Invocación:**
   - `npm run eval` corre todos los conjuntos y reporta un total por agente.
   - `npm run eval -- market-data` o `npm run eval -- filings` corre uno solo.
@@ -428,4 +440,4 @@ No hay despliegue: el rollback es revertir commits. Las variables nuevas no afec
 
 ## Open Questions
 
-- Los nombres exactos de las carpetas del runner de evals (`lib/evals/` o `evals/core/`). No cambian el enfoque y se deciden al implementar la sección.
+- Ninguna abierta para la sección 2. La carpeta del runner de evals quedó en `evals/core/`, junto a los casos de cada agente.
