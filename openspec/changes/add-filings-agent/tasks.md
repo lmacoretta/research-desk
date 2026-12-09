@@ -5,13 +5,13 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
 ## 1. Preparación: decisiones, dependencias y línea de base
 
 - [x] 1.1 Confirmar con el usuario las decisiones del design (2 corte del harness: B; 6 caché: memoria; 10 herramientas: `getFinancials`; 14 exposición: endpoint + script + evals) y registrarlas; el usuario las confirmó el 2026-12-09 y sumó el crecimiento al alcance (Decisión 8.9)
-- [ ] 1.2 Actualizar `cross-spawn` (Decisión 16):
+- [x] 1.2 Actualizar `cross-spawn` (Decisión 16):
   - correr `npm audit` antes;
   - correr `npm view cross-spawn time` y confirmar que 7.1.2 tiene más de una semana;
   - correr `npm update cross-spawn`, sin `--force` ni `--legacy-peer-deps`; si no sube, proponer `overrides` y esperar aprobación;
   - verificar con `npm ls cross-spawn` (una sola copia, 7.1.2) y `npm audit` después: sin los avisos de `cross-spawn`, y cualquier aviso nuevo se informa antes de seguir
-- [ ] 1.3 Correr 3 veces `npm run eval` sobre el código actual de Market Data (línea de base) y registrar el resultado por caso; verificar que la tabla de las 3 corridas queda en el doc de la sección
-- [ ] 1.4 Escribir `docs/learnings/add-filings-agent/1-preparacion.md` (decisiones tomadas y por qué el crecimiento entró al alcance, actualización de `cross-spawn`, línea de base) y actualizar el README; verificar que no contiene valores de variables de entorno
+- [x] 1.3 Correr 3 veces `npm run eval` sobre el código actual de Market Data (línea de base) y registrar el resultado por caso; verificar que la tabla de las 3 corridas queda en el doc de la sección
+- [x] 1.4 Escribir `docs/learnings/add-filings-agent/1-preparacion.md` (decisiones tomadas y por qué el crecimiento entró al alcance, actualización de `cross-spawn`, línea de base) y actualizar el README; verificar que no contiene valores de variables de entorno
 
 ## 2. Harness compartido y migración de Market Data (`agent-harness`)
 
