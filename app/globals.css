@@ -3,41 +3,68 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Tema de shadcn/ui (color base `neutral`, variables CSS) más tokens propios.
- * Solo modo claro (Decisión 8 del design). Para ajustar la estética, cambiar
- * estos valores: los componentes usan los tokens, no colores sueltos.
+ * `dark:` responde a la clase `dark` de <html> (fija en app/layout.tsx), no a
+ * la preferencia del sistema operativo. Sin esto, Tailwind v4 usa
+ * `prefers-color-scheme` y las clases `dark:` de shadcn se mezclarían con
+ * tokens de otro tema.
+ */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tema único oscuro (add-lab-sphere, Decisión 2 del design): tokens de
+ * shadcn/ui más tokens propios. No hay modo claro ni selector de tema. Para
+ * ajustar la estética, cambiar estos valores: los componentes usan los
+ * tokens, no colores sueltos.
+ *
+ * Los colores van en hex (no en oklch como los genera shadcn) para que
+ * `app/theme-contrast.test.ts` pueda calcular el contraste WCAG de cada par
+ * texto/fondo leyendo este bloque. Si se cambia un valor, correr ese test.
  *
  * Tokens propios:
- * - `--brand`: naranja, único acento (botón principal).
+ * - `--brand`: ámbar, acento de la acción principal (texto oscuro encima).
  * - `--success`: verde para ok y variaciones positivas.
- * - `--section`: gris del contenedor de cada sección (encabezado + tarjeta).
+ * - `--section`: fondo del contenedor de cada sección (encabezado + tarjeta).
+ * - `--accent-*`: paleta cálida de la esfera del orquestador, de izquierda a
+ *   derecha. Los mismos hex están en
+ *   `app/_components/orchestrator-sphere/palette.ts` (un test los compara).
  */
 :root {
+  color-scheme: dark;
+}
+
+.dark {
   --radius: 0.625rem;
 
-  --background: oklch(0.975 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #080808;
+  --foreground: #ededed;
+  --card: #141414;
+  --card-foreground: #ededed;
+  --popover: #141414;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #141414;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #ededed;
+  --muted: #1a1a1a;
+  --muted-foreground: #a1a1a1;
+  --accent: #1f1f1f;
+  --accent-foreground: #ededed;
+  --destructive: #ff6467;
+  /* Bordes e inputs: blanco translúcido, como el modo oscuro de shadcn. */
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 15%);
+  --ring: #f5a934;
 
-  --brand: oklch(0.705 0.191 47.6);
-  --brand-foreground: oklch(1 0 0);
-  --success: oklch(0.627 0.17 149.2);
-  --section: oklch(0.955 0 0);
+  --brand: #f5a934;
+  --brand-foreground: #080808;
+  --success: #22c55e;
+  --section: #0d0d0d;
+
+  --accent-yellow: #f9d74f;
+  --accent-gold: #f6c93a;
+  --accent-amber: #f5a934;
+  --accent-orange: #ec7a2b;
+  --accent-red: #e4572a;
 }
 
 @theme inline {
@@ -72,6 +99,12 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-success: var(--success);
   --color-section: var(--section);
+
+  --color-accent-yellow: var(--accent-yellow);
+  --color-accent-gold: var(--accent-gold);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-orange: var(--accent-orange);
+  --color-accent-red: var(--accent-red);
 }
 
 @layer base {

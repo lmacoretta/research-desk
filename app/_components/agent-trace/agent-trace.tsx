@@ -59,15 +59,17 @@ function formatJson(value: unknown): string {
   }
 }
 
+// Las etiquetas usan `/80` y no `/70`: sobre la tarjeta oscura, `/70` queda en
+// 4.1:1 y no llega a WCAG AA (4.5:1); `/80` da 5:1 (app/theme-contrast.test.ts).
 export function TraceStepDetails({ detail }: { detail: TraceStepDetail }) {
   return (
     <dl className="grid gap-2 font-mono text-xs text-muted-foreground">
       <div>
-        <dt className="text-muted-foreground/70">herramienta</dt>
+        <dt className="text-muted-foreground/80">herramienta</dt>
         <dd>{detail.toolName}</dd>
       </div>
       <div>
-        <dt className="text-muted-foreground/70">parámetros</dt>
+        <dt className="text-muted-foreground/80">parámetros</dt>
         <dd>
           <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all">
             {formatJson(detail.input)}
@@ -75,7 +77,7 @@ export function TraceStepDetails({ detail }: { detail: TraceStepDetail }) {
         </dd>
       </div>
       <div>
-        <dt className="text-muted-foreground/70">resultado</dt>
+        <dt className="text-muted-foreground/80">resultado</dt>
         <dd>
           <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">
             {formatJson(detail.result)}
