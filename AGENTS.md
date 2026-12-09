@@ -36,6 +36,8 @@ App de análisis de acciones con múltiples agentes.
 
 Los cambios se planifican con OpenSpec (`openspec/`). El contexto del proyecto para los artefactos está en [openspec/config.yaml](openspec/config.yaml).
 
+Si una tarea no sale después de dos intentos, o la solución empieza a requerir cambios fuera de lo planeado (configuración global, workarounds, experimentos), frená y proponé opciones antes de seguir. La app no está desplegada: métricas que solo afectan a producción no justifican workarounds.
+
 ### Documentación de aprendizaje
 
 Al terminar cada sección de `tasks.md` (por ejemplo, "2. Herramientas de market data"), crear un solo archivo `docs/learnings/<change>/<n>-<tema>.md` que cubra la sección completa, sin separar por subtarea. En español, en primera persona y breve:
