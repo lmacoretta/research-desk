@@ -65,7 +65,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - SOFI = `bank` y su `revenue` usa `RevenuesNetOfInterestExpense` (1.385.099.000 en el Q3 2026);
   - AMD y ELF = `standard`;
   - `grossProfit` de SOFI = `not_applicable`
-- [ ] 4.4 Crear `derive.ts` (Q4 = 12M − 9M si no hay Q4 reportado, flujo de caja trimestral por diferencia, márgenes, misma etiqueta en los dos operandos, procedencia con fórmula); verificar con tests:
+- [x] 4.4 Crear `derive.ts` (Q4 = 12M − 9M si no hay Q4 reportado, flujo de caja trimestral por diferencia, márgenes, misma etiqueta en los dos operandos, procedencia con fórmula); verificar con tests:
   - ingresos AMD Q4 2025 = 10.270.000.000 derivado;
   - ingresos ELF Q4 FY2026 = 449.292.000 reportado;
   - flujo de caja ELF FY2027-Q2 = 6M − 3M;
