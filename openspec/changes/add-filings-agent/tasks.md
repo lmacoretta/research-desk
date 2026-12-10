@@ -46,7 +46,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - la fuente de fixtures no usa red;
   - `ZZZZ` da `NOT_FOUND`;
   - siguen estando los señuelos: la etiqueta de ingresos por contratos de SOFI, los facts `DEF 14A` y los comparativos repetidos
-- [ ] 3.5 Escribir `docs/learnings/add-filings-agent/3-cliente-sec.md` (User-Agent y límite de la SEC, token bucket, caché con TTL y single-flight, por qué en memoria, fixtures recortados con señuelos); verificar el link en el README
+- [x] 3.5 Escribir `docs/learnings/add-filings-agent/3-cliente-sec.md` (User-Agent y límite de la SEC, token bucket, caché con TTL y single-flight, por qué en memoria, fixtures recortados con señuelos); verificar el link en el README
 
 ## 4. Normalización de companyfacts (`filings-data`)
 
