@@ -61,7 +61,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - AMD 2026-06-28 → 2026-09-26 = FY2026-Q3;
   - AMD 2025-09-28 → 2025-12-27 = FY2025-Q4;
   - SOFI calendario
-- [ ] 4.3 Crear `templates.ts` (plantillas `bank` y `standard`, predicado de banco, tabla de excepciones por CIK vacía, respaldos por período); verificar con tests:
+- [x] 4.3 Crear `templates.ts` (plantillas `bank` y `standard`, predicado de banco, tabla de excepciones por CIK vacía, respaldos por período); verificar con tests:
   - SOFI = `bank` y su `revenue` usa `RevenuesNetOfInterestExpense` (1.385.099.000 en el Q3 2026);
   - AMD y ELF = `standard`;
   - `grossProfit` de SOFI = `not_applicable`
