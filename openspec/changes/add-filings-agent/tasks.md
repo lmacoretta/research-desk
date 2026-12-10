@@ -82,7 +82,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - EPS, acciones y márgenes: sin `growth`;
   - `grossProfit` de SOFI: crecimiento `not_applicable`
 - [x] 4.6 Crear `normalize.ts` (dataset completo por empresa, ventana desde 2022-01-01, tres estados sin ceros de relleno) y `schemas.ts` (métricas, estados, procedencia); verificar con un test por empresa que reproduce la tabla de ingresos validada de la exploración (los 4 trimestres de cada una) y que ningún período del dataset termina antes de 2022-01-01
-- [ ] 4.7 Escribir `docs/learnings/add-filings-agent/4-normalizacion.md` (deduplicación, calendario fiscal con los ejemplos de ELF y AMD, plantillas por tipo, qué se deriva y qué no y por qué, crecimiento y cuándo no se calcula, tres estados); verificar el link en el README
+- [x] 4.7 Escribir `docs/learnings/add-filings-agent/4-normalizacion.md` (deduplicación, calendario fiscal con los ejemplos de ELF y AMD, plantillas por tipo, qué se deriva y qué no y por qué, crecimiento y cuándo no se calcula, tres estados); verificar el link en el README
 
 ## 5. Herramienta `getFinancials` (`filings-data`)
 

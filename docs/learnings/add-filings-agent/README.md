@@ -4,3 +4,4 @@
 - [1. Preparación: decisiones, dependencias y línea de base](1-preparacion.md)
 - [2. Harness compartido y migración de Market Data](2-harness-compartido.md)
 - [3. Cliente de la SEC y caché](3-cliente-sec.md)
+- [4. Normalización de companyfacts](4-normalizacion.md)
