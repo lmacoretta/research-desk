@@ -237,3 +237,11 @@ export function resolvePeriodValues(context: CompanyContext, slot: PeriodSlot): 
     netMargin: resolveMargin("netMargin", netIncome, revenue),
   };
 }
+
+/** Un período con sus 13 métricas. */
+export type PeriodValues = { slot: PeriodSlot; values: Record<MetricId, MetricState> };
+
+/** Todos los períodos de la empresa, también los anteriores a la ventana. */
+export function resolveAllPeriods(context: CompanyContext): PeriodValues[] {
+  return context.slots.map((slot) => ({ slot, values: resolvePeriodValues(context, slot) }));
+}

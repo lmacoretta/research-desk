@@ -72,7 +72,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - EPS diluido y acciones promedio de AMD Q4 2025 = `unavailable` con `NOT_DERIVABLE`;
   - un margen con ingresos en 0 = `unavailable`;
   - los márgenes salen redondeados a 2 decimales
-- [ ] 4.5 Crear `growth.ts` (Decisión 8.9: `yoy` por mismo período fiscal del año anterior, `qoq` por trimestre fiscal anterior, solo métricas de monto, redondeo a 2 decimales, motivos `MISSING_OPERAND`, `NON_POSITIVE_BASE` y `TAG_MISMATCH`, procedencia con los dos operandos); verificar con tests sobre los fixtures:
+- [x] 4.5 Crear `growth.ts` (Decisión 8.9: `yoy` por mismo período fiscal del año anterior, `qoq` por trimestre fiscal anterior, solo métricas de monto, redondeo a 2 decimales, motivos `MISSING_OPERAND`, `NON_POSITIVE_BASE` y `TAG_MISMATCH`, procedencia con los dos operandos); verificar con tests sobre los fixtures:
   - ingresos AMD FY2026-Q3: `yoy` 44,68 % contra FY2025-Q3 y `qoq` 15,96 % contra FY2026-Q2;
   - ingresos AMD FY2026-Q1: `qoq` contra el Q4 2025 derivado, con la fórmula del Q4 en el operando;
   - ganancia neta ELF FY2027-Q1: `qoq` = `NON_POSITIVE_BASE`;
