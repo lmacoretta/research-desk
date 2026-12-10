@@ -7,7 +7,7 @@ import { z } from "zod";
 import {
   EVAL_CASES,
   type FixtureRef,
-} from "@/evals/cases";
+} from "@/evals/market-data/cases";
 
 /*
  * Los valores esperados de los casos se recalculan desde el JSON crudo de los

@@ -1,20 +1,42 @@
 import "server-only";
-import type { z } from "zod";
-
-import type { ToolError, ToolErrorCode } from "@/lib/market-data/schemas";
-
-export type { ToolError, ToolErrorCode } from "@/lib/market-data/schemas";
+import { z } from "zod";
 
 /*
- * Errores tipados del módulo de market data.
+ * Errores tipados de las herramientas, compartidos por todos los agentes
+ * (Decisión 3 del design de add-filings-agent).
  *
  * Diseño:
+ * - Un conjunto cerrado de códigos: la UI, el prompt y las evals conocen la
+ *   lista completa, así que una fuente nueva (Finnhub, la SEC) no puede
+ *   inventar un error que nadie sepa mostrar.
  * - Los mensajes son fijos por código. Nunca se arman con texto de la fuente,
  *   del error de red ni de zod: así no pueden filtrar URLs, credenciales ni
  *   detalles internos al modelo o al cliente. El detalle va solo al log.
- * - El mapeo HTTP → código vive en un solo lugar para que el cliente de Finnhub
- *   y los tests compartan la misma tabla.
+ * - Los mensajes son neutrales ("the data provider"): sirven para cualquier
+ *   fuente.
+ * - El mapeo HTTP → código vive en un solo lugar para que los clientes de
+ *   cada fuente y los tests compartan la misma tabla.
  */
+
+export const TOOL_ERROR_CODES = [
+  "INVALID_TICKER",
+  "INVALID_INPUT",
+  "NOT_FOUND",
+  "RATE_LIMITED",
+  "ACCESS_DENIED",
+  "UPSTREAM_UNAVAILABLE",
+] as const;
+
+export const toolErrorCodeSchema = z.enum(TOOL_ERROR_CODES);
+export type ToolErrorCode = z.infer<typeof toolErrorCodeSchema>;
+
+export const toolErrorSchema = z
+  .object({
+    code: toolErrorCodeSchema,
+    message: z.string(),
+  })
+  .strict();
+export type ToolError = z.infer<typeof toolErrorSchema>;
 
 const MESSAGES: Record<ToolErrorCode, string> = {
   INVALID_TICKER:
@@ -33,7 +55,8 @@ export function toolError(code: ToolErrorCode): ToolError {
 /**
  * Mapea un status HTTP de error de la fuente a un código.
  * Cualquier otro status no exitoso (400, 404, 3xx…) es inesperado porque los
- * parámetros ya se validaron: se trata como fuente no disponible.
+ * parámetros ya se validaron: se trata como fuente no disponible. Una fuente
+ * donde 404 significa "no hay datos" (la SEC) lo mapea antes de llamar acá.
  */
 export function errorCodeFromHttpStatus(status: number): ToolErrorCode {
   if (status === 429) return "RATE_LIMITED";

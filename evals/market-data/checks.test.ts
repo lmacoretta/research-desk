@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { EVAL_CASES, type EvalCase } from "@/evals/cases";
-import { checkCase, type EvalRun } from "@/evals/checks";
+import { EVAL_CASES, type EvalCase } from "@/evals/market-data/cases";
+import { checkCase, type EvalRun } from "@/evals/market-data/checks";
 import type { VerifiedDataPoint } from "@/lib/agents/market-data/output-schema";
-import { UNVERIFIED_REASON } from "@/lib/agents/market-data/verify-sources";
+import { UNVERIFIED_REASON } from "@/lib/agents/core/verify";
 
 /*
  * Respuestas armadas a mano (sin modelo) para el caso `quote-plus-metric`:

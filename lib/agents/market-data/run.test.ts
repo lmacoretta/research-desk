@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 import { simulateReadableStream, type UIMessage } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
-import { STEP_LIMIT_NOTICE } from "@/lib/agents/market-data/prompt";
+import { STEP_LIMIT_NOTICE } from "@/lib/agents/core/prompt";
 import { runMarketDataAgent } from "@/lib/agents/market-data/run";
 import type { MarketDataUIMessage } from "@/lib/agents/market-data/ui-message";
-import { UNVERIFIED_REASON } from "@/lib/agents/market-data/verify-sources";
+import { UNVERIFIED_REASON } from "@/lib/agents/core/verify";
 import { createFixtureSource } from "@/lib/market-data/source/fixtures";
 
 /*

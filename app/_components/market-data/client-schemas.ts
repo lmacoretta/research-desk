@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { ToolErrorCode } from "@/lib/market-data/schemas";
+import type { ToolErrorCode } from "@/lib/tools/errors";
 
 /*
  * Esquemas que necesita el cliente (Decisión 8 del design).

@@ -1,6 +1,14 @@
 import "server-only";
 import { z } from "zod";
 
+import type { ToolResultRecord } from "@/lib/agents/core/definition";
+import {
+  createUnavailableList,
+  indexSuccessfulResults,
+  UNVERIFIED_REASON,
+  verifyCitations,
+  type CellRead,
+} from "@/lib/agents/core/verify";
 import {
   SOURCE_FIELDS_BY_ENDPOINT,
   type DataPointUnit,
@@ -41,19 +49,14 @@ import { provenanceSchema, type Provenance } from "@/lib/market-data/schemas";
  * un ítem con el mismo ticker y etiqueta: queda su motivo y no aparece dos
  * veces.
  *
- * Los resultados se leen como `unknown` y se validan con zod: el output de una
- * herramienta es dato no confiable aunque lo hayamos producido nosotros.
+ * El índice de resultados, la comparación exacta y la lista de no
+ * disponibles son del harness (`lib/agents/core/verify.ts`). Acá queda lo
+ * propio de Market Data: qué campo se puede citar de cada endpoint, las
+ * variaciones y los marcadores del resumen.
  */
 
-export const UNVERIFIED_REASON = "no verificado";
 export const NULL_FIELD_REASON = "el proveedor no informa este dato";
 export const MISSING_PLACEHOLDER_TEXT = "(no disponible)";
-
-/** Lo mínimo que se necesita de un resultado de herramienta del AI SDK. */
-export type ToolResultRecord = {
-  toolCallId: string;
-  output: unknown;
-};
 
 const successfulResultSchema = z.object({
   ok: z.literal(true),
@@ -73,11 +76,6 @@ export type VerifiedAnswer = {
   dataPoints: VerifiedDataPoint[];
   unavailable: UnavailableItem[];
 };
-
-/** Igualdad exacta salvo error de punto flotante (no de redondeo). */
-function sameNumber(a: number, b: number): boolean {
-  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
-}
 
 type FieldRead =
   | { kind: "number"; value: number }
@@ -126,10 +124,6 @@ function readField(
   }
 }
 
-function sameLabel(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
-}
-
 type ComputedChange = { value: number; unit: DataPointUnit };
 
 function formatChange({ value, unit }: ComputedChange): string {
@@ -147,22 +141,9 @@ export function verifySources(
   answer: ModelAnswer,
   toolResults: readonly ToolResultRecord[],
 ): VerifiedAnswer {
-  const resultsByCallId = new Map(
-    toolResults.flatMap((result) => {
-      const parsed = successfulResultSchema.safeParse(result.output);
-      return parsed.success ? [[result.toolCallId, parsed.data] as const] : [];
-    }),
-  );
-
-  const dataPoints: VerifiedDataPoint[] = [];
-  const unavailable: UnavailableItem[] = [...answer.unavailable];
-
-  function discard(label: string, ticker: string, reason: string): void {
-    const listed = unavailable.some(
-      (item) => item.ticker === ticker && sameLabel(item.label, label),
-    );
-    if (!listed) unavailable.push({ label, ticker, reason });
-  }
+  const resultsByCallId = indexSuccessfulResults(toolResults, successfulResultSchema);
+  const unavailableList = createUnavailableList<UnavailableItem>(answer.unavailable);
+  const discard = unavailableList.discard;
 
   function source(provenance: Provenance): VerifiedDataPoint["source"] {
     return {
@@ -173,23 +154,17 @@ export function verifySources(
   }
 
   // --- Datos citados por el modelo ---
-  for (const dataPoint of answer.dataPoints) {
-    const result = resultsByCallId.get(dataPoint.toolCallId);
-    const read: FieldRead =
-      result && result.provenance.ticker === dataPoint.ticker
-        ? readField(result, dataPoint.field, dataPoint.date)
-        : { kind: "invalid" };
-
-    if (result && read.kind === "number" && sameNumber(dataPoint.value, read.value)) {
-      dataPoints.push({ ...dataPoint, source: source(result.provenance) });
-    } else {
-      discard(
-        dataPoint.label,
-        dataPoint.ticker,
-        read.kind === "null" ? NULL_FIELD_REASON : UNVERIFIED_REASON,
-      );
-    }
-  }
+  const dataPoints: VerifiedDataPoint[] = verifyCitations({
+    citations: answer.dataPoints,
+    results: resultsByCallId,
+    unavailable: unavailableList,
+    read: (result, dataPoint): CellRead => {
+      const read = readField(result, dataPoint.field, dataPoint.date);
+      return read.kind === "null" ? { kind: "missing", reason: NULL_FIELD_REASON } : read;
+    },
+    labelOf: (dataPoint) => dataPoint.label,
+    toVerified: (dataPoint, result) => ({ ...dataPoint, source: source(result.provenance) }),
+  });
 
   // --- Variaciones calculadas por el servidor ---
   const computed = new Map<string, ComputedChange>();
@@ -234,5 +209,5 @@ export function verifySources(
     return change ? formatChange(change) : MISSING_PLACEHOLDER_TEXT;
   });
 
-  return { summary, dataPoints, unavailable };
+  return { summary, dataPoints, unavailable: unavailableList.items };
 }

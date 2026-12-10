@@ -24,13 +24,19 @@ App de análisis de acciones con múltiples agentes.
 
 ## Reglas
 
-- **No instalar dependencias sin preguntar.** Antes de cualquier `npm install` / `npm i` (incluidas devDependencies), proponer el paquete y esperar aprobación.
+- **No instalar dependencias sin preguntar.** Antes de cualquier `npm install` / `npm i` (incluidas devDependencies), proponer el paquete y esperar aprobación. Al instalar lo aprobado:
+  - Versiones exactas: `--save-exact`.
+  - Nunca `--force` ni `--legacy-peer-deps`: un conflicto de peers se resuelve buscando versiones compatibles.
+  - `npm audit` antes y después de instalar; cualquier aviso nuevo se informa antes de seguir.
+  - Nada publicado hace menos de una semana (verificar con `npm view <paquete> time`).
 - **Los modelos se configuran por variable de entorno.** Nunca hardcodear IDs de modelo en el código; leerlos de env.
 - **Las claves solo van en `.env.local`.** Nunca en código, specs, logs ni commits. `.env*` ya está en `.gitignore`.
 
 ## Workflow
 
 Los cambios se planifican con OpenSpec (`openspec/`). El contexto del proyecto para los artefactos está en [openspec/config.yaml](openspec/config.yaml).
+
+Si una tarea no sale después de dos intentos, o la solución empieza a requerir cambios fuera de lo planeado (configuración global, workarounds, experimentos), frená y proponé opciones antes de seguir. La app no está desplegada: métricas que solo afectan a producción no justifican workarounds.
 
 ### Documentación de aprendizaje
 

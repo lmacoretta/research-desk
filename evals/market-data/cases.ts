@@ -1,5 +1,5 @@
 import type { DataPointUnit } from "@/lib/agents/market-data/output-schema";
-import type { ToolErrorCode } from "@/lib/market-data/schemas";
+import type { ToolErrorCode } from "@/lib/tools/errors";
 
 /*
  * Casos de evaluación del agente de market data (Decisión 10 del design).

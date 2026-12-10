@@ -5,11 +5,8 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { z } from "zod";
 
-import {
-  isoDateSchema,
-  tickerSchema,
-  type Ticker,
-} from "@/lib/market-data/schemas";
+import { isoDateSchema } from "@/lib/market-data/schemas";
+import { tickerSchema, type Ticker } from "@/lib/tools/ticker";
 import { createFixtureSource } from "@/lib/market-data/source/fixtures";
 import type { SourceResponse } from "@/lib/market-data/source/types";
 
