@@ -3,11 +3,19 @@ import { describe, it } from "node:test";
 
 import { parseCompanyFacts, readFacts, type Fact, type TagRef } from "@/lib/filings/company-facts";
 import {
+  addDays,
+  buildFiscalCalendar,
+  buildPeriodSlots,
   classifyDuration,
   dedupeFacts,
   durationDays,
+  fiscalYearName,
   isFilingForm,
+  periodKey,
   selectFilingFacts,
+  spansOf,
+  type PeriodSlot,
+  type PeriodSpan,
 } from "@/lib/filings/periods";
 import { loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
 
@@ -151,5 +159,191 @@ describe("durationDays y classifyDuration", () => {
     assert.equal(classifyDuration("2026-01-01", "2026-02-28"), null);
     assert.equal(classifyDuration("2026-01-01", "2026-04-20"), null);
     assert.equal(classifyDuration("2024-01-01", "2025-06-30"), null);
+  });
+});
+
+// --- Calendario fiscal ---------------------------------------------------------
+
+const CALENDAR_TAGS: readonly [TagRef, "USD" | "USD/shares"][] = [
+  [REVENUE, "USD"],
+  ["us-gaap:RevenuesNetOfInterestExpense", "USD"],
+  [NET_INCOME, "USD"],
+  ["us-gaap:NetCashProvidedByUsedInOperatingActivities", "USD"],
+  ["us-gaap:EarningsPerShareDiluted", "USD/shares"],
+];
+
+/** Períodos (start/end) de las etiquetas de flujo de un fixture, ya deduplicados. */
+function fixtureSpans(ticker: FixtureTicker): PeriodSpan[] {
+  return CALENDAR_TAGS.flatMap(([tag, unit]) => spansOf(selectFilingFacts(rawFacts(ticker, tag, unit))));
+}
+
+function calendarOf(ticker: FixtureTicker) {
+  const spans = fixtureSpans(ticker);
+  const calendar = buildFiscalCalendar(spans);
+  return { calendar, slots: buildPeriodSlots(calendar, spans) };
+}
+
+function slotFor(slots: readonly PeriodSlot[], start: string, end: string): PeriodSlot | undefined {
+  return slots.find((slot) => slot.start === start && slot.end === end && slot.fiscalPeriod !== "FY");
+}
+
+describe("fiscalYearName", () => {
+  it("nombra el año fiscal por el año en que termina", () => {
+    assert.equal(fiscalYearName("2027-03-31"), 2027);
+    assert.equal(fiscalYearName("2025-12-27"), 2025);
+    assert.equal(fiscalYearName("2022-12-31"), 2022);
+  });
+
+  it("un cierre entre el 1 y el 7 de enero se nombra por el año anterior", () => {
+    assert.equal(fiscalYearName("2028-01-01"), 2027);
+    assert.equal(fiscalYearName("2028-01-07"), 2027);
+    assert.equal(fiscalYearName("2028-01-08"), 2028);
+  });
+});
+
+describe("periodKey", () => {
+  it("arma claves estables", () => {
+    assert.equal(periodKey(2027, "Q2"), "FY2027-Q2");
+    assert.equal(periodKey(2025, "FY"), "FY2025");
+  });
+});
+
+describe("calendario fiscal: ELF (cierra el 31 de marzo)", () => {
+  const { calendar, slots } = calendarOf("ELF");
+
+  it("julio–septiembre 2026 es FY2027-Q2", () => {
+    const slot = slotFor(slots, "2026-07-01", "2026-09-30");
+    assert.deepEqual(slot, {
+      periodKey: "FY2027-Q2",
+      fiscalYear: 2027,
+      fiscalPeriod: "Q2",
+      start: "2026-07-01",
+      end: "2026-09-30",
+    });
+  });
+
+  it("enero–marzo 2026 es FY2026-Q4", () => {
+    assert.equal(slotFor(slots, "2026-01-01", "2026-03-31")?.periodKey, "FY2026-Q4");
+  });
+
+  it("el año en curso se estima a 12 meses", () => {
+    const fy2027 = calendar.find((year) => year.fiscalYear === 2027);
+    assert.deepEqual(fy2027, {
+      fiscalYear: 2027,
+      start: "2026-04-01",
+      end: "2027-03-31",
+      endSource: "estimated",
+    });
+  });
+
+  it("el FY2022 cruza el inicio de la ventana y tiene sus cuatro trimestres", () => {
+    const fy2022 = slots.filter((slot) => slot.fiscalYear === 2022);
+    assert.deepEqual(
+      fy2022.map((slot) => [slot.periodKey, slot.start, slot.end]),
+      [
+        ["FY2022-Q1", "2021-04-01", "2021-06-30"],
+        ["FY2022-Q2", "2021-07-01", "2021-09-30"],
+        ["FY2022-Q3", "2021-10-01", "2021-12-31"],
+        ["FY2022-Q4", "2022-01-01", "2022-03-31"],
+        ["FY2022", "2021-04-01", "2022-03-31"],
+      ],
+    );
+  });
+});
+
+describe("calendario fiscal: AMD (52/53 semanas)", () => {
+  const { calendar, slots } = calendarOf("AMD");
+
+  it("2026-06-28 → 2026-09-26 es FY2026-Q3", () => {
+    assert.equal(slotFor(slots, "2026-06-28", "2026-09-26")?.periodKey, "FY2026-Q3");
+  });
+
+  it("2025-09-28 → 2025-12-27 es FY2025-Q4, aunque ningún fact dura 3 meses (sale del 9M y el anual)", () => {
+    assert.equal(slotFor(slots, "2025-09-28", "2025-12-27")?.periodKey, "FY2025-Q4");
+  });
+
+  it("el año de 53 semanas 2022 es FY2022 y su Q4 dura 98 días", () => {
+    const fy2022 = calendar.find((year) => year.fiscalYear === 2022);
+    assert.deepEqual(fy2022, {
+      fiscalYear: 2022,
+      start: "2021-12-26",
+      end: "2022-12-31",
+      endSource: "annual",
+    });
+    assert.equal(slotFor(slots, "2022-09-25", "2022-12-31")?.periodKey, "FY2022-Q4");
+  });
+
+  it("el año en curso se estima a 52 semanas, como el anterior", () => {
+    const fy2026 = calendar.find((year) => year.fiscalYear === 2026);
+    assert.deepEqual(fy2026, {
+      fiscalYear: 2026,
+      start: "2025-12-28",
+      end: "2026-12-26",
+      endSource: "estimated",
+    });
+  });
+
+  it("el año en curso no tiene período FY ni trimestres futuros", () => {
+    const fy2026 = slots.filter((slot) => slot.fiscalYear === 2026).map((slot) => slot.periodKey);
+    assert.deepEqual(fy2026, ["FY2026-Q1", "FY2026-Q2", "FY2026-Q3"]);
+  });
+});
+
+describe("calendario fiscal: SOFI (año calendario)", () => {
+  const { calendar, slots } = calendarOf("SOFI");
+
+  it("los trimestres coinciden con los trimestres calendario", () => {
+    assert.equal(slotFor(slots, "2026-07-01", "2026-09-30")?.periodKey, "FY2026-Q3");
+    assert.equal(slotFor(slots, "2025-10-01", "2025-12-31")?.periodKey, "FY2025-Q4");
+    assert.equal(slotFor(slots, "2024-07-01", "2024-09-30")?.periodKey, "FY2024-Q3");
+    assert.equal(slotFor(slots, "2023-07-01", "2023-09-30")?.periodKey, "FY2023-Q3");
+  });
+
+  it("el año en curso termina el 31 de diciembre", () => {
+    const fy2026 = calendar.find((year) => year.fiscalYear === 2026);
+    assert.equal(fy2026?.end, "2026-12-31");
+    assert.equal(fy2026?.endSource, "estimated");
+  });
+
+  it("la SPAC (inicio 2020-07-10) no abre un año fiscal ni un período", () => {
+    assert.ok(calendar.every((year) => year.start !== "2020-07-10"));
+    assert.ok(slots.every((slot) => slot.start !== "2020-07-10"));
+  });
+
+  it("todos los años fiscales son consecutivos, sin huecos ni solapamientos", () => {
+    for (let i = 1; i < calendar.length; i++) {
+      assert.equal(calendar[i].start, addDays(calendar[i - 1].end, 1));
+    }
+  });
+});
+
+describe("buildFiscalCalendar con datos sintéticos", () => {
+  it("rellena un año sin anual entre dos que sí lo tienen", () => {
+    const calendar = buildFiscalCalendar([
+      { start: "2020-01-01", end: "2020-12-31" },
+      { start: "2022-01-01", end: "2022-12-31" },
+    ]);
+    assert.deepEqual(
+      calendar.map((year) => [year.fiscalYear, year.start, year.end, year.endSource]),
+      [
+        [2020, "2020-01-01", "2020-12-31", "annual"],
+        [2021, "2021-01-01", "2021-12-31", "next-year"],
+        [2022, "2022-01-01", "2022-12-31", "annual"],
+      ],
+    );
+  });
+
+  it("sin anuales usa el inicio de los acumulados", () => {
+    const calendar = buildFiscalCalendar([
+      { start: "2026-02-01", end: "2026-04-30" },
+      { start: "2026-02-01", end: "2026-07-31" },
+    ]);
+    assert.deepEqual(calendar, [
+      { fiscalYear: 2027, start: "2026-02-01", end: "2027-01-31", endSource: "estimated" },
+    ]);
+  });
+
+  it("sin períodos no hay calendario", () => {
+    assert.deepEqual(buildFiscalCalendar([]), []);
   });
 });

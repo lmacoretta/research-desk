@@ -55,7 +55,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - deduplicación por `start`/`end` con el `filed` más reciente;
   - clasificación de duraciones;
   - verificar con tests sobre extractos de los fixtures: el Q2 2025 de AMD aparece una vez con el accn de 2026, los facts `DEF 14A` se ignoran y un período de 98 días es 3M
-- [ ] 4.2 Implementar el calendario fiscal en `periods.ts` (inicio por `start` compartido, cierre por 12M o estimado, nombre del año por año de cierre, trimestre por días desde el inicio, `periodKey`); verificar con tests:
+- [x] 4.2 Implementar el calendario fiscal en `periods.ts` (inicio por `start` compartido, cierre por 12M o estimado, nombre del año por año de cierre, trimestre por días desde el inicio, `periodKey`); verificar con tests:
   - ELF julio–septiembre 2026 = FY2027-Q2;
   - ELF enero–marzo 2026 = FY2026-Q4;
   - AMD 2026-06-28 → 2026-09-26 = FY2026-Q3;
