@@ -5,15 +5,14 @@ import type { z } from "zod";
 import {
   errorCodeFromHttpStatus,
   toolErrorFromInputIssues,
-} from "@/lib/market-data/errors";
+} from "@/lib/tools/errors";
 import {
   checkDateRange,
   createHistoricalPricesInputSchema,
   isoDateSchema,
   quoteResultSchema,
-  tickerInputSchema,
-  tickerSchema,
 } from "@/lib/market-data/schemas";
+import { tickerInputSchema, tickerSchema } from "@/lib/tools/ticker";
 
 // Reloj fijo: "hoy" es 2025-06-15 en UTC.
 const fixedNow = () => new Date("2025-06-15T12:00:00Z");

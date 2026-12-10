@@ -90,7 +90,7 @@ errores en cualquier punto → core/log.ts  [market-data-agent] request failed
 
 - **Cada agente construye su `ToolLoopAgent`.** El plan era un `createAgent(definición)` que lo devolviera armado. No compiló: el tipo de los settings del SDK depende de las herramientas de una forma que TypeScript no resuelve cuando las herramientas son genéricas. Después de dos intentos frené y elegiste la opción de construirlo en cada agente: el harness arma todo menos las herramientas (`createAgentSettings`) y las herramientas por separado (`createAgentTools`), y el agente junta las dos en tres líneas. Las alternativas eran castear con `as` (lo que AGENTS.md pide evitar) o tipar las herramientas como genéricas sueltas (se pierde la inferencia del mensaje de UI).
 - **Lo mismo en el stream de UI:** el harness no puede construir un chunk `data-answer` de un tipo genérico, así que el agente le pasa sus tres chunks ya armados.
-- **Nombres públicos sin tocar:** `runMarketDataAgent`, `toMarketDataUIStream`, `verifySources`, `marketDataRequestSchema`, etc. siguen existiendo como envoltorios finos o reexportaciones. Así los tests y la UI no cambiaron de import.
+- **Primero reexportaciones, después imports directos.** Durante la migración, los nombres viejos (`lib/market-data/errors.ts`, `toolErrorSchema` desde `schemas.ts`, `UNVERIFIED_REASON` desde `verify-sources.ts`, etc.) siguieron existiendo como reexportaciones, para mover el código sin tocar ningún test a la vez. Al cerrar la sección las quité: borré `lib/market-data/errors.ts` y `lib/agents/market-data/log.ts` y `request.ts`, que solo reexportaban o envolvían el core (los dos últimos ya no los importaba nadie después del paso 6), y apunté los imports a `lib/tools/` y `lib/agents/core/`. Así cada nombre tiene un solo lugar de dónde importarse. Quedan los alias que fijan los tipos de Market Data (`MarketDataRunResult = AgentRunResult<MarketDataAnswer>`, `CreateMarketDataAgentOptions`, …), porque ahí sí hay algo propio del agente.
 - **El mapeo de inputs inválidos es del harness**, no de cada agente como decía el design: ya era genérico en `lib/tools/`. Actualicé la Decisión 2.
 - **Runner en `evals/core/`**, al lado de `evals/market-data/`, y no en `lib/evals/`: es código de evals, no de la app.
 
@@ -98,7 +98,7 @@ errores en cualquier punto → core/log.ts  [market-data-agent] request failed
 
 ## Cómo probé que el comportamiento no cambió
 
-- **Tests existentes sin tocar los esperados.** Entre la línea de base y el final, los únicos cambios en tests existentes son 3 líneas de import (por mover los casos de evals de carpeta). Ningún valor esperado cambió.
+- **Tests existentes sin tocar los esperados.** Entre la línea de base y el final, en los tests existentes solo cambiaron imports: 3 líneas por mover los casos de evals de carpeta y, al quitar las reexportaciones, los imports que ahora apuntan a `lib/tools/` y `lib/agents/core/`. Lo comprobé con el diff: ninguna línea que no sea de import cambió, y ningún valor esperado tampoco.
 - **Tests nuevos que fijan lo que antes no estaba cubierto:**
   - la definición conserva nombres, límites y las instrucciones idénticas carácter por carácter (hash del texto);
   - el trace conserva nombre, tags y metadata, y el log de error su prefijo. Ese test lo corrí primero contra el código viejo y después contra el nuevo;
@@ -108,10 +108,12 @@ errores en cualquier punto → core/log.ts  [market-data-agent] request failed
 
 | | Antes | Después |
 |---|---|---|
-| `market-data/agent.ts` | 118 líneas | 36 |
-| `market-data/run.ts` | 177 | 32 |
-| `market-data/verify-sources.ts` | 238 | 214 |
-| `market-data/ui-stream.ts` | 167 | 68 |
+| `market-data/agent.ts` | 118 líneas | 31 |
+| `market-data/run.ts` | 177 | 26 |
+| `market-data/verify-sources.ts` | 238 | 213 |
+| `market-data/ui-stream.ts` | 167 | 65 |
+| `market-data/log.ts` y `request.ts` | 43 + 20 | borrados |
+| `lib/market-data/errors.ts` | 52 | borrado |
 | `app/api/agents/market-data/route.ts` | 108 | 32 |
 | `scripts/eval.ts` | 165 | 81 |
 | `lib/agents/core/` | — | 9 archivos, ~1000 líneas |

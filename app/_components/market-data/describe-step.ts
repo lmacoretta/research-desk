@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { TraceStep } from "@/app/_components/agent-trace/types";
 import type { MarketDataUITools } from "@/lib/agents/market-data/ui-message";
-import type { ToolErrorCode } from "@/lib/market-data/schemas";
+import type { ToolErrorCode } from "@/lib/tools/errors";
 
 import { clientToolErrorSchema, parseToolErrorCode } from "./client-schemas";
 import { displayTicker, formatUsd } from "./format";

@@ -6,10 +6,7 @@ import {
   createAgentTools,
   type CreateAgentOptions,
 } from "@/lib/agents/core/agent";
-import {
-  MARKET_DATA_AGENT_ID,
-  marketDataAgentDefinition,
-} from "@/lib/agents/market-data/definition";
+import { marketDataAgentDefinition } from "@/lib/agents/market-data/definition";
 import type { MarketDataSource } from "@/lib/market-data/source/types";
 
 /*
@@ -21,8 +18,6 @@ import type { MarketDataSource } from "@/lib/market-data/source/types";
  * que TypeScript verifique los settings sin aserciones (ver
  * `createAgentSettings`).
  */
-
-export const MARKET_DATA_AGENT_FUNCTION_ID = MARKET_DATA_AGENT_ID;
 
 export type CreateMarketDataAgentOptions = CreateAgentOptions<MarketDataSource>;
 

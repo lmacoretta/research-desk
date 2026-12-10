@@ -27,30 +27,8 @@ import { tickerSchema } from "@/lib/tools/ticker";
  *   la validan las herramientas (tarea 2.5).
  */
 
-// --- Lo compartido entre herramientas ---------------------------------------
 // Los códigos de error, el ticker y el reloj viven en `lib/tools` porque los
-// usa cualquier agente. Se reexportan acá para que los imports de Market Data
-// no cambien.
-
-export {
-  isoDateToUtcMs,
-  toIsoDateString,
-  type Clock,
-} from "@/lib/tools/clock";
-export {
-  TOOL_ERROR_CODES,
-  toolErrorCodeSchema,
-  toolErrorSchema,
-  type ToolError,
-  type ToolErrorCode,
-} from "@/lib/tools/errors";
-export {
-  TICKER_PATTERN,
-  tickerInputSchema,
-  tickerSchema,
-  type Ticker,
-  type TickerInput,
-} from "@/lib/tools/ticker";
+// usa cualquier agente: se importan de ahí, no de este archivo.
 
 // --- Fechas ------------------------------------------------------------------
 

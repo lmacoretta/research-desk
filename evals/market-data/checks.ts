@@ -1,11 +1,9 @@
 import { z } from "zod";
 
 import type { CheckOutcome } from "@/evals/core/runner";
-import type {
-  MarketDataRunResult,
-  MarketDataToolCallRecord,
-} from "@/lib/agents/market-data/run";
-import { UNVERIFIED_REASON } from "@/lib/agents/market-data/verify-sources";
+import type { AgentToolCallRecord } from "@/lib/agents/core/run";
+import { UNVERIFIED_REASON } from "@/lib/agents/core/verify";
+import type { MarketDataRunResult } from "@/lib/agents/market-data/run";
 import type {
   EvalCase,
   ExpectedNumber,
@@ -57,23 +55,23 @@ const candlesDataSchema = z.looseObject({
   candles: z.array(z.looseObject({ close: z.number() })),
 });
 
-function tickerOf(call: MarketDataToolCallRecord): string | null {
+function tickerOf(call: AgentToolCallRecord): string | null {
   const parsed = tickerInputSchema.safeParse(call.input);
   return parsed.success ? parsed.data.ticker : null;
 }
 
-function describeCall(call: MarketDataToolCallRecord): string {
+function describeCall(call: AgentToolCallRecord): string {
   const range = rangeInputSchema.safeParse(call.input);
   const args = [tickerOf(call) ?? "?"];
   if (range.success) args.push(range.data.from, range.data.to);
   return `${call.toolName}(${args.join(", ")})`;
 }
 
-function describeCalls(calls: readonly MarketDataToolCallRecord[]): string {
+function describeCalls(calls: readonly AgentToolCallRecord[]): string {
   return calls.length === 0 ? "ninguna" : calls.map(describeCall).join(", ");
 }
 
-function matchesCall(expected: ExpectedToolCall, call: MarketDataToolCallRecord): boolean {
+function matchesCall(expected: ExpectedToolCall, call: AgentToolCallRecord): boolean {
   return (
     expected.tools.some((tool) => tool === call.toolName) &&
     tickerOf(call) === expected.ticker

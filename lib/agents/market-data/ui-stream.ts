@@ -3,7 +3,6 @@ import { toUIMessageStream, type InferUIMessageChunk } from "ai";
 
 import {
   agentUIStreamOptions,
-  createToolErrorRedactor,
   finishAgentUIStream,
   type AgentUIChunks,
 } from "@/lib/agents/core/ui-stream";
@@ -23,8 +22,6 @@ import type {
  */
 
 export type MarketDataUIChunk = InferUIMessageChunk<MarketDataUIMessage>;
-
-export { createToolErrorRedactor };
 
 const MARKET_DATA_UI_CHUNKS: AgentUIChunks<MarketDataUIChunk, MarketDataAnswer> = {
   answer: (answer) => ({ type: "data-answer", data: answer }),

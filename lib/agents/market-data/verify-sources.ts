@@ -55,7 +55,6 @@ import { provenanceSchema, type Provenance } from "@/lib/market-data/schemas";
  * variaciones y los marcadores del resumen.
  */
 
-export { UNVERIFIED_REASON, type ToolResultRecord };
 export const NULL_FIELD_REASON = "el proveedor no informa este dato";
 export const MISSING_PLACEHOLDER_TEXT = "(no disponible)";
 

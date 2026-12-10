@@ -130,7 +130,7 @@ El costo se paga una vez, y el router, que es el cambio siguiente, va a registra
 
 ### 3. Lo genérico de herramientas pasa a `lib/tools/`
 
-Los códigos de error (`INVALID_TICKER`, `INVALID_INPUT`, `NOT_FOUND`, `RATE_LIMITED`, `ACCESS_DENIED`, `UPSTREAM_UNAVAILABLE`), sus mensajes fijos, el ticker y el reloj se mueven a `lib/tools/`. Los mensajes ya son neutrales ("the data provider…"). `lib/market-data/schemas.ts` reexporta lo que movió, así los tests y la UI de Market Data no cambian de import en este cambio.
+Los códigos de error (`INVALID_TICKER`, `INVALID_INPUT`, `NOT_FOUND`, `RATE_LIMITED`, `ACCESS_DENIED`, `UPSTREAM_UNAVAILABLE`), sus mensajes fijos, el ticker y el reloj se mueven a `lib/tools/`. Los mensajes ya son neutrales ("the data provider…"). Al principio `lib/market-data/schemas.ts` y `errors.ts` lo reexportaban para mover el código sin tocar imports. Al cerrar la sección 2 se quitaron esas reexportaciones (y las del harness en `lib/agents/market-data/`): todos los imports apuntan directo a `lib/tools/` o a `lib/agents/core/`, así hay un solo camino para cada nombre.
 
 Alternativa: que Filings importe de `lib/market-data/`. Se descarta porque acoplaría la fuente SEC a la de Finnhub. Además, `market-data-tools` exige que las herramientas no dependan de otro módulo de dominio.
 

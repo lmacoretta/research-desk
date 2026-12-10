@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { IsoDate, Provenance, Ticker } from "@/lib/market-data/schemas";
+import type { IsoDate, Provenance } from "@/lib/market-data/schemas";
+import type { Ticker } from "@/lib/tools/ticker";
 
 import {
   describeMarketDataStep,

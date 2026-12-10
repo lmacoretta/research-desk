@@ -62,10 +62,6 @@ Your answer
 - \`dataPoints\`: \`value\` is the number exactly as the tool returned it, without rounding or converting units. \`unit\`: \`USD\` for prices and price changes, \`percent\` for percentages, \`ratio\` for P/E, \`shares\` for volume. \`toolCallId\` is copied exactly from the tool result. Candle fields need the candle \`date\`. It may be empty.
 - The system adds the source and discards any data point whose \`toolCallId\`, \`field\`, and \`value\` do not match a successful tool result.`;
 
-// El aviso del último paso y el formato de la fecha son del harness; se
-// reexportan para que los imports de Market Data no cambien.
-export { formatReferenceDate, STEP_LIMIT_NOTICE };
-
 export function buildMarketDataInstructions(referenceDate: Date): string {
   return INSTRUCTIONS_TEMPLATE.replace(
     REFERENCE_DATE_PLACEHOLDER,

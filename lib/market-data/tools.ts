@@ -2,21 +2,19 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 
-import { toolError } from "@/lib/market-data/errors";
+import { toolError } from "@/lib/tools/errors";
 import {
   createHistoricalPricesInputSchema,
-  tickerInputSchema,
-  toIsoDateString,
   type Candle,
-  type Clock,
   type HistoricalPricesData,
   type HistoricalPricesInput,
   type KeyMetricsData,
   type MetricValue,
   type QuoteData,
-  type TickerInput,
   type ToolResult,
 } from "@/lib/market-data/schemas";
+import { toIsoDateString, type Clock } from "@/lib/tools/clock";
+import { tickerInputSchema, type TickerInput } from "@/lib/tools/ticker";
 import type {
   MarketDataSource,
   SourceResponse,

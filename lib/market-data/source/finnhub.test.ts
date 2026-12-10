@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isoDateSchema, tickerSchema } from "@/lib/market-data/schemas";
+import { isoDateSchema } from "@/lib/market-data/schemas";
+import { tickerSchema } from "@/lib/tools/ticker";
 import {
   createFinnhubSource,
   FINNHUB_BASE_URL,
