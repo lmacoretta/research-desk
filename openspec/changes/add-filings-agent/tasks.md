@@ -50,7 +50,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
 
 ## 4. Normalización de companyfacts (`filings-data`)
 
-- [ ] 4.1 Crear `lib/filings/company-facts.ts` (esquema zod parcial: solo lee las etiquetas pedidas) y `periods.ts`:
+- [x] 4.1 Crear `lib/filings/company-facts.ts` (esquema zod parcial: solo lee las etiquetas pedidas) y `periods.ts`:
   - filtro de formularios y unidad;
   - deduplicación por `start`/`end` con el `filed` más reciente;
   - clasificación de duraciones;
