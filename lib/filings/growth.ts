@@ -3,7 +3,6 @@ import "server-only";
 import { roundTo2, type PeriodValues } from "@/lib/filings/derive";
 import { periodKey, type PeriodSlot } from "@/lib/filings/periods";
 import {
-  AMOUNT_METRIC_IDS,
   GROWTH_FORMULA,
   type AmountMetricId,
   type GrowthOperand,
@@ -90,19 +89,20 @@ function growthBetween(
 export function computeGrowth(
   period: PeriodValues,
   byKey: ReadonlyMap<string, PeriodValues>,
-): Partial<Record<AmountMetricId, MetricGrowth>> {
+): Record<AmountMetricId, MetricGrowth> {
   const bases = growthBases(period.slot);
-  const growth: Partial<Record<AmountMetricId, MetricGrowth>> = {};
-  for (const metric of AMOUNT_METRIC_IDS) {
+  const of = (metric: AmountMetricId): MetricGrowth => {
     const current = period.values[metric];
     const yoy = growthBetween(period.slot.periodKey, current, bases.yoy, byKey.get(bases.yoy)?.values[metric]);
-    growth[metric] =
-      bases.qoq === null
-        ? { yoy }
-        : {
-            yoy,
-            qoq: growthBetween(period.slot.periodKey, current, bases.qoq, byKey.get(bases.qoq)?.values[metric]),
-          };
-  }
-  return growth;
+    if (bases.qoq === null) return { yoy };
+    const qoq = growthBetween(period.slot.periodKey, current, bases.qoq, byKey.get(bases.qoq)?.values[metric]);
+    return { yoy, qoq };
+  };
+  return {
+    revenue: of("revenue"),
+    grossProfit: of("grossProfit"),
+    operatingIncome: of("operatingIncome"),
+    netIncome: of("netIncome"),
+    operatingCashFlow: of("operatingCashFlow"),
+  };
 }

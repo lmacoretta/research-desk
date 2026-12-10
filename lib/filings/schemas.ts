@@ -210,3 +210,55 @@ export const metricGrowthSchema = z
   .object({ yoy: growthStateSchema, qoq: growthStateSchema.optional() })
   .strict();
 export type MetricGrowth = z.infer<typeof metricGrowthSchema>;
+
+// --- Dataset normalizado de una empresa (Decisiones 8 y 9) ---------------------------------
+
+export const FISCAL_PERIODS = ["Q1", "Q2", "Q3", "Q4", "FY"] as const;
+export const fiscalPeriodSchema = z.enum(FISCAL_PERIODS);
+
+export const amountMetricIdSchema = z.enum(AMOUNT_METRIC_IDS);
+
+/** Identificación de un período: la `periodKey` es la que cita el modelo. */
+export const periodInfoSchema = z
+  .object({
+    periodKey: z.string().regex(/^FY\d{4}(-Q[1-4])?$/),
+    fiscalYear: z.number().int(),
+    fiscalPeriod: fiscalPeriodSchema,
+    start: isoDateSchema,
+    end: isoDateSchema,
+  })
+  .strict();
+export type PeriodInfo = z.infer<typeof periodInfoSchema>;
+
+export const normalizedPeriodSchema = periodInfoSchema
+  .extend({
+    // `z.record` con un enum como clave exige todas las claves.
+    values: z.record(metricIdSchema, metricStateSchema),
+    growth: z.record(amountMetricIdSchema, metricGrowthSchema),
+  })
+  .strict();
+export type NormalizedPeriod = z.infer<typeof normalizedPeriodSchema>;
+
+/*
+ * Todo lo que se sabe de una empresa, ya normalizado. Es lo que se cachea y
+ * de donde la herramienta recorta lo pedido.
+ * - `periods`: solo los que terminan desde `windowStart`, del más reciente al
+ *   más viejo, con las 13 métricas y el crecimiento de las 5 de monto.
+ * - `periodsBeforeWindow`: los anteriores, solo con su identificación (sin
+ *   valores). Sirven para decir que un trimestre pedido es anterior al
+ *   historial, no que falta (`outsideWindow`, Decisión 9).
+ * - `fiscalYearEnd`: el cierre fiscal en texto, para que el modelo explique
+ *   el calendario sin inventarlo; `null` si no hay ningún año completo.
+ */
+export const financialDatasetSchema = z
+  .object({
+    cik: z.number().int().positive(),
+    entityName: z.string(),
+    companyType: companyTypeSchema,
+    fiscalYearEnd: z.string().min(1).nullable(),
+    windowStart: z.literal(HISTORY_WINDOW_START),
+    periods: z.array(normalizedPeriodSchema),
+    periodsBeforeWindow: z.array(periodInfoSchema),
+  })
+  .strict();
+export type FinancialDataset = z.infer<typeof financialDatasetSchema>;
