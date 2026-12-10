@@ -93,3 +93,120 @@ export type CompanyType = z.infer<typeof companyTypeSchema>;
 
 /** Solo se exponen períodos que terminan desde esta fecha. */
 export const HISTORY_WINDOW_START = "2022-01-01";
+
+// --- Estados por dato y procedencia (Decisión 8, puntos 7 a 9) --------------------------
+
+/*
+ * Cada métrica de cada período tiene uno de tres estados, y un faltante nunca
+ * es `0` ni `null` dentro de un valor: `0` solo aparece si la SEC informa 0.
+ * - `value`: con unidad, origen (`reported` o `derived`), los facts de la SEC
+ *   usados y, si es derivado, la fórmula. Con eso cualquiera reconstruye el
+ *   número desde el filing.
+ * - `unavailable`: no reportado, o no derivable (habría que derivarlo y no se
+ *   puede: EPS o acciones del Q4, o falta un operando de la misma etiqueta).
+ * - `not_applicable`: la métrica no existe para este tipo de empresa.
+ * Los esquemas son estrictos: ni el valor ni la etiqueta pueden colarse en un
+ * estado que no los tiene.
+ */
+
+const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const factSourceSchema = z
+  .object({
+    taxonomy: z.enum(["us-gaap", "dei"]),
+    tag: z.string().min(1),
+    accn: z.string().min(1),
+    form: z.string().min(1),
+    filed: isoDateSchema,
+    start: isoDateSchema.nullable(),
+    end: isoDateSchema,
+    val: z.number().finite(),
+  })
+  .strict();
+export type FactSource = z.infer<typeof factSourceSchema>;
+
+export const ORIGINS = ["reported", "derived"] as const;
+export const originSchema = z.enum(ORIGINS);
+export type Origin = z.infer<typeof originSchema>;
+
+export const metricValueSchema = z
+  .object({
+    status: z.literal("value"),
+    value: z.number().finite(),
+    unit: valueUnitSchema,
+    origin: originSchema,
+    sources: z.array(factSourceSchema).min(1),
+    formula: z.string().min(1).nullable(),
+  })
+  .strict()
+  .refine(
+    (state) =>
+      state.origin === "reported"
+        ? state.formula === null && state.sources.length === 1
+        : state.formula !== null,
+    { message: "A reported value has one source and no formula; a derived value has a formula" },
+  );
+export type MetricValue = z.infer<typeof metricValueSchema>;
+
+export const UNAVAILABLE_REASONS = ["NOT_REPORTED", "NOT_DERIVABLE"] as const;
+export const unavailableReasonSchema = z.enum(UNAVAILABLE_REASONS);
+export type UnavailableReason = z.infer<typeof unavailableReasonSchema>;
+
+export const metricUnavailableSchema = z
+  .object({ status: z.literal("unavailable"), reason: unavailableReasonSchema })
+  .strict();
+
+export const notApplicableSchema = z.object({ status: z.literal("not_applicable") }).strict();
+export type NotApplicable = z.infer<typeof notApplicableSchema>;
+
+export const metricStateSchema = z.discriminatedUnion("status", [
+  metricValueSchema,
+  metricUnavailableSchema,
+  notApplicableSchema,
+]);
+export type MetricState = z.infer<typeof metricStateSchema>;
+
+// --- Crecimiento (Decisión 8.9) ---------------------------------------------------
+
+/** Fórmula del crecimiento; el resultado va en porcentaje. */
+export const GROWTH_FORMULA = "(actual - anterior) / anterior";
+
+/** Uno de los dos valores comparados, con lo necesario para rehacer la cuenta. */
+export const growthOperandSchema = z
+  .object({
+    periodKey: z.string().min(1),
+    value: z.number().finite(),
+    origin: originSchema,
+    facts: z.array(factSourceSchema).min(1),
+    formula: z.string().min(1).nullable(),
+  })
+  .strict();
+export type GrowthOperand = z.infer<typeof growthOperandSchema>;
+
+export const growthValueSchema = z
+  .object({
+    status: z.literal("value"),
+    value: z.number().finite(),
+    unit: z.literal("percent"),
+    formula: z.literal(GROWTH_FORMULA),
+    operands: z.object({ current: growthOperandSchema, previous: growthOperandSchema }).strict(),
+  })
+  .strict();
+export type GrowthValue = z.infer<typeof growthValueSchema>;
+
+export const GROWTH_UNAVAILABLE_REASONS = ["MISSING_OPERAND", "NON_POSITIVE_BASE", "TAG_MISMATCH"] as const;
+export const growthUnavailableReasonSchema = z.enum(GROWTH_UNAVAILABLE_REASONS);
+export type GrowthUnavailableReason = z.infer<typeof growthUnavailableReasonSchema>;
+
+export const growthStateSchema = z.discriminatedUnion("status", [
+  growthValueSchema,
+  z.object({ status: z.literal("unavailable"), reason: growthUnavailableReasonSchema }).strict(),
+  notApplicableSchema,
+]);
+export type GrowthState = z.infer<typeof growthStateSchema>;
+
+/** Crecimiento de una métrica de monto: `yoy` siempre, `qoq` solo en trimestres. */
+export const metricGrowthSchema = z
+  .object({ yoy: growthStateSchema, qoq: growthStateSchema.optional() })
+  .strict();
+export type MetricGrowth = z.infer<typeof metricGrowthSchema>;
