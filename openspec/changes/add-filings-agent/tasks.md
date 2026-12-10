@@ -42,7 +42,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - dos pedidos simultáneos por la misma empresa hacen un solo `fetch`;
   - vencido el TTL se vuelve a pedir;
   - un acierto conserva el `fetchedAt` original
-- [ ] 3.4 Crear `scripts/gen-sec-fixtures.mjs` (baja con `SEC_USER_AGENT`, recorta a etiquetas del mapa + señuelos + `end` ≥ 2020-01-01, conserva la forma de la SEC) y generar `evals/fixtures/sec/` para AMD, SOFI y ELF más el mapa de tickers reducido; implementar `source/fixtures.ts` y `source/index.ts`; verificar con tests:
+- [x] 3.4 Crear `scripts/gen-sec-fixtures.mjs` (baja con `SEC_USER_AGENT`, recorta a etiquetas del mapa + señuelos + `end` ≥ 2020-01-01, conserva la forma de la SEC) y generar `evals/fixtures/sec/` para AMD, SOFI y ELF más el mapa de tickers reducido; implementar `source/fixtures.ts` y `source/index.ts`; verificar con tests:
   - la fuente de fixtures no usa red;
   - `ZZZZ` da `NOT_FOUND`;
   - siguen estando los señuelos: la etiqueta de ingresos por contratos de SOFI, los facts `DEF 14A` y los comparativos repetidos
