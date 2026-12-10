@@ -31,7 +31,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
 - [x] 3.1 Agregar a `lib/env.ts` `MODEL_FILINGS`, `FILINGS_SOURCE` (`live`/`fixtures`) y `SEC_USER_AGENT` (obligatoria solo en `live`, con nombre y email), y sumar `SEC_USER_AGENT` a `SECRET_ENV_VARS`; agregar `MODEL_FILINGS` y `FILINGS_SOURCE` a `.env.example` y `getFilingsModel()` a `lib/llm/models.ts`; verificar con tests:
   - una variable faltante o inválida lanza un `EnvError` que la nombra sin su valor;
   - la máscara de tracing reemplaza el valor de `SEC_USER_AGENT`
-- [ ] 3.2 Crear `lib/filings/source/types.ts` y `source/sec.ts` (hosts fijos, CIK solo del mapa, User-Agent, timeout de 10 s, `redirect: "error"`, mapeo de errores, log sin URL ni headers); verificar con tests que inyectan `fetch`:
+- [x] 3.2 Crear `lib/filings/source/types.ts` y `source/sec.ts` (hosts fijos, CIK solo del mapa, User-Agent, timeout de 10 s, `redirect: "error"`, mapeo de errores, log sin URL ni headers); verificar con tests que inyectan `fetch`:
   - las URLs son exactamente las dos esperadas;
   - el header lleva el User-Agent;
   - 404, 429, 403, timeout y JSON inválido mapean a su código;
