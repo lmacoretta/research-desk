@@ -37,7 +37,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
   - 404, 429, 403, timeout y JSON inválido mapean a su código;
   - un ticker fuera del mapa da `NOT_FOUND` sin pedir companyfacts;
   - el log no contiene el User-Agent
-- [ ] 3.3 Implementar el limitador global de pedidos (5/s) y `source/cache.ts` (TTL 12 h para companyfacts y 24 h para el mapa, LRU de 50, single-flight, `fetchedAt` del pedido original); verificar con tests de reloj inyectado:
+- [x] 3.3 Implementar el limitador global de pedidos (5/s) y `source/cache.ts` (TTL 12 h para companyfacts y 24 h para el mapa, LRU de 50, single-flight, `fetchedAt` del pedido original); verificar con tests de reloj inyectado:
   - ráfaga de 12 pedidos espaciada a ≤5/s;
   - dos pedidos simultáneos por la misma empresa hacen un solo `fetch`;
   - vencido el TTL se vuelve a pedir;

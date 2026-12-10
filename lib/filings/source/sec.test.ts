@@ -9,6 +9,7 @@ import {
   type FetchLike,
   type SecLogEvent,
 } from "@/lib/filings/source/sec";
+import type { RateLimiter } from "@/lib/filings/source/rate-limit";
 import { lookupCompany } from "@/lib/filings/source/ticker-map";
 import { cikSchema } from "@/lib/filings/source/types";
 
@@ -42,11 +43,15 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+// Sin esperas: el limitador tiene sus propios tests en rate-limit.test.ts.
+const noWait: RateLimiter = { acquire: async () => true };
+
 function source(fetch: FetchLike, logs: SecLogEvent[] = [], timeoutMs?: number) {
   return createSecSource({
     userAgent: USER_AGENT,
     fetch,
     now: () => FIXED_NOW,
+    limiter: noWait,
     log: (event) => logs.push(event),
     timeoutMs,
   });

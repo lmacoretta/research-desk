@@ -6,6 +6,7 @@ import {
   type ToolErrorCode,
 } from "@/lib/tools/errors";
 import type { Clock } from "@/lib/tools/clock";
+import { getSecRateLimiter, type RateLimiter } from "@/lib/filings/source/rate-limit";
 import { cikResourceName, parseTickerMap } from "@/lib/filings/source/ticker-map";
 import type {
   Cik,
@@ -32,9 +33,12 @@ import type {
  *   `UPSTREAM_UNAVAILABLE`.
  * - La SEC responde 403 tanto a un User-Agent rechazado como a un exceso de
  *   pedidos: el log registra el status para distinguirlo a mano.
+ * - Antes de cada pedido se pide turno al limitador global (5 pedidos/s,
+ *   `rate-limit.ts`). Si el turno tardaría más que el timeout, el pedido no
+ *   sale y vuelve `RATE_LIMITED`.
  * - El log registra endpoint, status o nombre del error. Nunca la URL, los
  *   headers ni el cuerpo: el User-Agent es un dato personal.
- * - `fetch`, el reloj y el log se inyectan para testear sin red.
+ * - `fetch`, el reloj, el limitador y el log se inyectan para testear sin red.
  */
 
 export const SEC_TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json";
@@ -60,6 +64,7 @@ export type SecSourceOptions = {
   fetch?: FetchLike;
   now?: Clock;
   timeoutMs?: number;
+  limiter?: RateLimiter;
   log?: (event: SecLogEvent) => void;
 };
 
@@ -73,6 +78,7 @@ export function createSecSource(options: SecSourceOptions): FilingsSource {
     fetch: fetchImpl = (url, init) => fetch(url, init),
     now = () => new Date(),
     timeoutMs = SEC_TIMEOUT_MS,
+    limiter = getSecRateLimiter(),
     log = defaultLog,
   } = options;
 
@@ -81,6 +87,11 @@ export function createSecSource(options: SecSourceOptions): FilingsSource {
     url: URL,
     notFoundCode: ToolErrorCode,
   ): Promise<SourceResult<unknown>> {
+    if (!(await limiter.acquire(timeoutMs))) {
+      log({ endpoint, errorName: "RateLimitWait" });
+      return { ok: false, error: toolError("RATE_LIMITED") };
+    }
+    // El momento real del pedido, después de esperar el turno.
     const fetchedAt = now().toISOString();
 
     let response: Response;
