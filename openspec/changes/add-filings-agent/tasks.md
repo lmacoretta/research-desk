@@ -120,7 +120,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
   - SOFI: FCF `not_applicable` con crecimiento `not_applicable`; capex del Q3 2026 `NOT_DERIVABLE`; capex del Q2 2026 = 96.573.000 derivado (164.124.000 − 67.551.000);
   - ningún período de AMD usa `CapitalExpendituresIncurredButNotYetPaid`, y ninguno de SOFI suma `PaymentsForSoftware`;
   - un FCF con capex no disponible = `unavailable` con `NOT_DERIVABLE`
-- [ ] 4b.8 Validación final: correr `scripts/validate-normalization.ts` sobre las 13 empresas (las 10 más AMD, SOFI y ELF), sumando capex y FCF del último Q y FY al reporte, y revisar que no aparezca un caso sospechoso nuevo; `npm run lint`, `npx tsc --noEmit` y `npm test` sin errores
+- [x] 4b.8 Validación final: correr `scripts/validate-normalization.ts` sobre las 13 empresas (las 10 más AMD, SOFI y ELF), sumando capex y FCF del último Q y FY al reporte, y revisar que no aparezca un caso sospechoso nuevo; `npm run lint`, `npx tsc --noEmit` y `npm test` sin errores
 - [ ] 4b.9 Sumar a `docs/learnings/add-filings-agent/4-normalizacion.md` una sección nueva de la 4b (validación amplia y lo que encontró, free cash flow y software capitalizado, ventana móvil, ajustes y por qué); verificar que el link del README sigue y que no hay valores de variables de entorno
 
 ## 5. Herramienta `getFinancials` (`filings-data`)

@@ -28,7 +28,8 @@ import { tickerSchema } from "@/lib/tools/ticker";
  *   limitador global de la SEC (5 pedidos/s).
  * - Por empresa imprime: tipo asignado, etiquetas usadas por métrica en la
  *   ventana, métricas no disponibles del último trimestre y del último año
- *   con su motivo, e ingresos y ganancia neta de esos dos períodos.
+ *   con su motivo, e ingresos, ganancia neta, capex y free cash flow de esos
+ *   dos períodos.
  * - Diagnóstico aparte: otras etiquetas candidatas de ingresos y ganancia neta
  *   que la empresa usa, con su valor en el último trimestre y el último año,
  *   para detectar una etiqueta equivocada (un número creíble y falso).
@@ -36,7 +37,7 @@ import { tickerSchema } from "@/lib/tools/ticker";
  *   El User-Agent nunca se imprime.
  */
 
-const DEFAULT_TICKERS = ["PLTR", "MELI", "AAPL", "JPM", "WFC", "OSCR", "KO", "CAT", "PYPL", "NU"];
+const DEFAULT_TICKERS = ["PLTR", "MELI", "AAPL", "JPM", "WFC", "OSCR", "KO", "CAT", "PYPL", "NU", "AMD", "SOFI", "ELF"];
 
 /** Etiquetas candidatas fuera de las plantillas, solo para el diagnóstico. */
 const CANDIDATES: Record<"revenue" | "netIncome", TagRef[]> = {
@@ -144,6 +145,9 @@ type Row = {
   lastFY: string;
   revFY: string;
   niFY: string;
+  capexQ: string;
+  fcfQ: string;
+  fcfFY: string;
 };
 
 async function main() {
@@ -180,7 +184,20 @@ async function main() {
     if (!result.ok) {
       const why = result.reason === "UNSUPPORTED_FILER" ? "emisor no cubierto (sin 10-K/10-Q en US-GAAP)" : "cuerpo inválido";
       console.log(`  normalización: ${result.reason}, ${why}`);
-      rows.push({ ticker: raw, type: result.reason, fye: "—", lastQ: "—", revQ: "—", niQ: "—", lastFY: "—", revFY: "—", niFY: "—" });
+      rows.push({
+        ticker: raw,
+        type: result.reason,
+        fye: "—",
+        lastQ: "—",
+        revQ: "—",
+        niQ: "—",
+        lastFY: "—",
+        revFY: "—",
+        niFY: "—",
+        capexQ: "—",
+        fcfQ: "—",
+        fcfFY: "—",
+      });
       continue;
     }
     const { dataset } = result;
@@ -201,6 +218,10 @@ async function main() {
     console.log(`  ganancia neta ${q?.periodKey}: ${fmtState(q?.values.netIncome)}`);
     console.log(`  ingresos     ${fy?.periodKey}: ${fmtState(fy?.values.revenue)}`);
     console.log(`  ganancia neta ${fy?.periodKey}: ${fmtState(fy?.values.netIncome)}`);
+    console.log(`  capex        ${q?.periodKey}: ${fmtState(q?.values.capitalExpenditures)}`);
+    console.log(`  free cash flow ${q?.periodKey}: ${fmtState(q?.values.freeCashFlow)}`);
+    console.log(`  capex        ${fy?.periodKey}: ${fmtState(fy?.values.capitalExpenditures)}`);
+    console.log(`  free cash flow ${fy?.periodKey}: ${fmtState(fy?.values.freeCashFlow)}`);
 
     console.log("  diagnóstico (otras etiquetas, último Q / último FY):");
     for (const [metric, tags] of Object.entries(CANDIDATES)) {
@@ -224,6 +245,9 @@ async function main() {
       lastFY: fy?.periodKey ?? "—",
       revFY: short(fy?.values.revenue),
       niFY: short(fy?.values.netIncome),
+      capexQ: short(q?.values.capitalExpenditures),
+      fcfQ: short(q?.values.freeCashFlow),
+      fcfFY: short(fy?.values.freeCashFlow),
     });
   }
 
