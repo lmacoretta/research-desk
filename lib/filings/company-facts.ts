@@ -59,8 +59,15 @@ const rawConceptSchema = z.looseObject({
   units: z.record(z.string(), z.unknown()),
 });
 
+// La SEC manda el CIK como número, salvo algunos emisores que lo mandan como
+// texto con ceros a la izquierda (NU: "0001691493"). Los dos son el mismo CIK.
+const cikSchema = z.union([
+  z.number(),
+  z.string().regex(/^\d{1,10}$/).transform(Number),
+]).pipe(z.number().int().positive());
+
 const envelopeSchema = z.looseObject({
-  cik: z.number().int().positive(),
+  cik: cikSchema,
   entityName: z.string(),
   facts: z.record(z.string(), z.record(z.string(), z.unknown())),
 });

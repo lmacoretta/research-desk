@@ -9,7 +9,7 @@ import {
   type FinancialDataset,
   type PeriodInfo,
 } from "@/lib/filings/schemas";
-import { classifyCompany, TEMPLATE_OVERRIDES } from "@/lib/filings/templates";
+import { classifyCompany, hasAnyFact, TEMPLATE_OVERRIDES } from "@/lib/filings/templates";
 
 /*
  * companyfacts crudo → dataset normalizado de una empresa: todo lo de esta
@@ -34,10 +34,20 @@ import { classifyCompany, TEMPLATE_OVERRIDES } from "@/lib/filings/templates";
  * - Función pura y sin red: la misma para la fuente en vivo y los fixtures.
  *   Tampoco lee el reloj: el inicio de la ventana (`historyWindowStart`) lo
  *   calcula quien llama con el reloj inyectado (Decisión 17.b).
- * - `null` si el cuerpo no tiene la forma de companyfacts o si una etiqueta
- *   usada está mal formada; la herramienta lo informa como fuente no
- *   disponible.
+ * - Resultado tipado, nunca `null` (Decisión 17.c):
+ *   - `INVALID_BODY`: el cuerpo no tiene la forma de companyfacts o una
+ *     etiqueta usada está mal formada. La herramienta lo informa como fuente
+ *     no disponible.
+ *   - `UNSUPPORTED_FILER`: ninguna etiqueta de la plantilla tiene un fact de
+ *     10-K/10-Q. Es un emisor que esta fuente no cubre (NU presenta 20-F en
+ *     IFRS), no una falla de la SEC, y la herramienta lo dice así.
  */
+
+export type NormalizeFailure = "INVALID_BODY" | "UNSUPPORTED_FILER";
+
+export type NormalizeResult =
+  | { ok: true; dataset: FinancialDataset }
+  | { ok: false; reason: NormalizeFailure };
 
 export type NormalizeOptions = {
   /** Inicio de la ventana de historial, `YYYY-01-01` (`historyWindowStart`). */
@@ -90,14 +100,15 @@ function periodInfo(slot: PeriodSlot): PeriodInfo {
   };
 }
 
-export function normalizeCompanyFacts(body: unknown, options: NormalizeOptions): FinancialDataset | null {
+export function normalizeCompanyFacts(body: unknown, options: NormalizeOptions): NormalizeResult {
   const { windowStart } = options;
   const facts = parseCompanyFacts(body);
-  if (facts === null) return null;
+  if (facts === null) return { ok: false, reason: "INVALID_BODY" };
 
   const template = classifyCompany(facts, windowStart, options.overrides ?? TEMPLATE_OVERRIDES);
   const context = buildCompanyContext(facts, template);
-  if (context === null) return null;
+  if (context === null) return { ok: false, reason: "INVALID_BODY" };
+  if (!hasAnyFact(context.index)) return { ok: false, reason: "UNSUPPORTED_FILER" };
 
   const all = resolveAllPeriods(context);
   const byKey = new Map<string, PeriodValues>(all.map((period) => [period.slot.periodKey, period]));
@@ -107,7 +118,7 @@ export function normalizeCompanyFacts(body: unknown, options: NormalizeOptions):
   const inWindow = newestFirst.filter((period) => period.slot.end >= windowStart);
   const beforeWindow = newestFirst.filter((period) => period.slot.end < windowStart);
 
-  return {
+  const dataset: FinancialDataset = {
     cik: facts.cik,
     entityName: facts.entityName,
     companyType: template.companyType,
@@ -120,4 +131,5 @@ export function normalizeCompanyFacts(body: unknown, options: NormalizeOptions):
     })),
     periodsBeforeWindow: beforeWindow.map((period) => periodInfo(period.slot)),
   };
+  return { ok: true, dataset };
 }

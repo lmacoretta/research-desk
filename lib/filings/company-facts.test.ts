@@ -18,7 +18,20 @@ describe("parseCompanyFacts", () => {
     assert.equal(parseCompanyFacts(null), null);
     assert.equal(parseCompanyFacts("texto"), null);
     assert.equal(parseCompanyFacts({ cik: 1, entityName: "X" }), null);
-    assert.equal(parseCompanyFacts({ cik: "1", entityName: "X", facts: {} }), null);
+    assert.equal(parseCompanyFacts({ cik: "uno", entityName: "X", facts: {} }), null);
+  });
+});
+
+describe("parseCompanyFacts: CIK", () => {
+  it("acepta el CIK como texto numérico con ceros a la izquierda (forma de NU)", () => {
+    const facts = parseCompanyFacts({ cik: "0001691493", entityName: "Nu Holdings Ltd.", facts: {} });
+    assert.equal(facts?.cik, 1_691_493);
+  });
+
+  it("rechaza un CIK que no es un entero positivo", () => {
+    for (const cik of ["abc", "", "0", "12.5", -3, 0]) {
+      assert.equal(parseCompanyFacts({ cik, entityName: "x", facts: {} }), null, String(cik));
+    }
   });
 });
 

@@ -176,11 +176,14 @@ async function main() {
       writeFileSync(path.join(dump, `${raw}.json`), JSON.stringify(response.data));
     }
 
-    const dataset = normalizeCompanyFacts(response.data, { windowStart: historyWindowStart(new Date()) });
-    if (dataset === null) {
-      console.log("  normalización: null (cuerpo inválido)");
+    const result = normalizeCompanyFacts(response.data, { windowStart: historyWindowStart(new Date()) });
+    if (!result.ok) {
+      const why = result.reason === "UNSUPPORTED_FILER" ? "emisor no cubierto (sin 10-K/10-Q en US-GAAP)" : "cuerpo inválido";
+      console.log(`  normalización: ${result.reason}, ${why}`);
+      rows.push({ ticker: raw, type: result.reason, fye: "—", lastQ: "—", revQ: "—", niQ: "—", lastFY: "—", revFY: "—", niFY: "—" });
       continue;
     }
+    const { dataset } = result;
 
     const q = lastOf(dataset, "quarter");
     const fy = lastOf(dataset, "year");

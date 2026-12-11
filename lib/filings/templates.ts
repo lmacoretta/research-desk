@@ -170,6 +170,12 @@ export function buildFactIndex(facts: CompanyFacts, template: Template): FactInd
   return index;
 }
 
+/** `true` si alguna etiqueta de la plantilla tiene algún fact de 10-K/10-Q. */
+export function hasAnyFact(index: FactIndex): boolean {
+  for (const facts of index.values()) if (facts.size > 0) return true;
+  return false;
+}
+
 /** Fact de una etiqueta para un período exacto (`start` en `null` para instantes). */
 export function lookupFact(
   index: FactIndex,

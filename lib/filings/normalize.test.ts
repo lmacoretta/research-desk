@@ -11,9 +11,9 @@ import {
 import { FIXTURE_WINDOW_START, loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
 
 function datasetOf(ticker: FixtureTicker): FinancialDataset {
-  const dataset = normalizeCompanyFacts(loadFixtureBody(ticker), { windowStart: FIXTURE_WINDOW_START });
-  assert.ok(dataset, `${ticker} should normalize`);
-  return dataset;
+  const result = normalizeCompanyFacts(loadFixtureBody(ticker), { windowStart: FIXTURE_WINDOW_START });
+  assert.ok(result.ok, `${ticker} should normalize`);
+  return result.dataset;
 }
 
 const datasets = { AMD: datasetOf("AMD"), SOFI: datasetOf("SOFI"), ELF: datasetOf("ELF") };
@@ -162,8 +162,11 @@ describe("ventana móvil", () => {
   });
 
   it("con otra ventana, el dataset se recorta en ella", () => {
-    const dataset = normalizeCompanyFacts(loadFixtureBody("AMD"), { windowStart: historyWindowStart(new Date("2027-03-01T12:00:00Z")) });
-    assert.ok(dataset);
+    const result = normalizeCompanyFacts(loadFixtureBody("AMD"), {
+      windowStart: historyWindowStart(new Date("2027-03-01T12:00:00Z")),
+    });
+    assert.ok(result.ok);
+    const { dataset } = result;
     assert.equal(dataset.windowStart, "2023-01-01");
     assert.ok(financialDatasetSchema.safeParse(dataset).success);
     for (const period of dataset.periods) assert.ok(period.end >= "2023-01-01", period.periodKey);
@@ -178,28 +181,68 @@ describe("ventana móvil", () => {
   });
 });
 
+const options = { windowStart: FIXTURE_WINDOW_START };
+
 describe("cuerpos inválidos", () => {
-  it("un cuerpo sin la forma de companyfacts da null", () => {
-    assert.equal(normalizeCompanyFacts({ error: "nope" }, { windowStart: FIXTURE_WINDOW_START }), null);
-    assert.equal(normalizeCompanyFacts(null, { windowStart: FIXTURE_WINDOW_START }), null);
+  it("un cuerpo sin la forma de companyfacts da INVALID_BODY", () => {
+    assert.deepEqual(normalizeCompanyFacts({ error: "nope" }, options), { ok: false, reason: "INVALID_BODY" });
+    assert.deepEqual(normalizeCompanyFacts(null, options), { ok: false, reason: "INVALID_BODY" });
   });
 
-  it("una etiqueta usada y mal formada da null", () => {
-    assert.equal(
-      normalizeCompanyFacts({
-        cik: 1,
-        entityName: "Broken",
-        facts: { "us-gaap": { NetIncomeLoss: { units: { USD: [{ end: "2026-01-01", val: "x" }] } } } },
-      }, { windowStart: FIXTURE_WINDOW_START }),
-      null,
-    );
+  it("una etiqueta usada y mal formada da INVALID_BODY", () => {
+    const body = {
+      cik: 1,
+      entityName: "Broken",
+      facts: { "us-gaap": { NetIncomeLoss: { units: { USD: [{ end: "2026-01-01", val: "x" }] } } } },
+    };
+    assert.deepEqual(normalizeCompanyFacts(body, options), { ok: false, reason: "INVALID_BODY" });
+  });
+});
+
+// --- Emisores no cubiertos (Decisión 17.c, punto 3) ----------------------------------------
+
+function annual(form: string, val: number) {
+  return { units: { USD: [{ start: "2025-01-01", end: "2025-12-31", val, accn: "a", form, filed: "2026-04-01" }] } };
+}
+
+describe("emisores no cubiertos", () => {
+  it("un emisor extranjero con IFRS y 20-F, con el CIK en texto (forma de NU), da UNSUPPORTED_FILER", () => {
+    const body = {
+      cik: "0001691493",
+      entityName: "Nu Holdings Ltd.",
+      facts: { "ifrs-full": { Revenue: annual("20-F", 11_000_000_000), ProfitLoss: annual("20-F", 2_000_000_000) } },
+    };
+    assert.deepEqual(normalizeCompanyFacts(body, options), { ok: false, reason: "UNSUPPORTED_FILER" });
   });
 
-  it("una empresa sin facts usables da un dataset vacío, no un error", () => {
-    const dataset = normalizeCompanyFacts({ cik: 1, entityName: "Empty", facts: {} }, { windowStart: FIXTURE_WINDOW_START });
-    assert.ok(dataset);
-    assert.deepEqual(dataset.periods, []);
-    assert.equal(dataset.fiscalYearEnd, null);
+  it("un emisor con US-GAAP pero solo formularios 20-F da UNSUPPORTED_FILER", () => {
+    const body = {
+      cik: 123,
+      entityName: "Foreign GAAP filer",
+      facts: { "us-gaap": { Revenues: annual("20-F", 500), NetIncomeLoss: annual("20-F", 50) } },
+    };
+    assert.deepEqual(normalizeCompanyFacts(body, options), { ok: false, reason: "UNSUPPORTED_FILER" });
+  });
+
+  it("una empresa sin ningún fact usable da UNSUPPORTED_FILER, no un dataset vacío", () => {
+    assert.deepEqual(normalizeCompanyFacts({ cik: 1, entityName: "Empty", facts: {} }, options), {
+      ok: false,
+      reason: "UNSUPPORTED_FILER",
+    });
+  });
+
+  it("un CIK en texto de una empresa con 10-K se normaliza igual que uno numérico", () => {
+    const body = { cik: "0000000123", entityName: "Text CIK", facts: { "us-gaap": { Revenues: annual("10-K", 500) } } };
+    const result = normalizeCompanyFacts(body, options);
+    assert.ok(result.ok);
+    assert.equal(result.dataset.cik, 123);
+    assert.equal(result.dataset.periods[0]?.periodKey, "FY2025");
+  });
+
+  it("AMD, SOFI y ELF siguen normalizando", () => {
+    for (const ticker of ["AMD", "SOFI", "ELF"] as const) {
+      assert.equal(normalizeCompanyFacts(loadFixtureBody(ticker), options).ok, true, ticker);
+    }
   });
 });
 

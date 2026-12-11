@@ -101,7 +101,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
   - extracto con `dei` del mismo día que el cierre (forma de JPM) → acciones reportadas;
   - AMD, ELF y SOFI sin cambios en ingresos, ganancia neta ni acciones;
   - volver a correr `scripts/validate-normalization.ts`: OSCR 5.139,3 M y MELI 10.750 M en el Q3 2026, CAT 3.287 M de ganancia neta, JPM con acciones en circulación en el Q3 2026, y el resto de la tabla del paso 4b.1 igual
-- [ ] 4b.5 Emisores no cubiertos (Decisión 17.c, punto 3): `cik` como número o texto numérico en `parseCompanyFacts`, y `normalizeCompanyFacts` con resultado tipado (`INVALID_BODY` o `UNSUPPORTED_FILER`); verificar con tests:
+- [x] 4b.5 Emisores no cubiertos (Decisión 17.c, punto 3): `cik` como número o texto numérico en `parseCompanyFacts`, y `normalizeCompanyFacts` con resultado tipado (`INVALID_BODY` o `UNSUPPORTED_FILER`); verificar con tests:
   - un cuerpo con forma de NU (`cik` en texto, solo `ifrs-full`, formularios 20-F) → `UNSUPPORTED_FILER`;
   - un cuerpo con `us-gaap` pero solo 20-F → `UNSUPPORTED_FILER`;
   - un cuerpo mal formado → `INVALID_BODY`;
