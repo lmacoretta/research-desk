@@ -15,7 +15,10 @@
  *   - el mapa, solo con las tres empresas;
  *   - companyfacts, solo con las etiquetas de `KEEP_TAGS` (las del mapa de
  *     métricas, la de clasificación de bancos y los señuelos) y los facts con
- *     `end` ≥ 2020-01-01, de cualquier formulario (los `DEF 14A` son señuelo).
+ *     `end` ≥ 2020-01-01, de cualquier formulario (los `DEF 14A` son señuelo);
+ *   - solo facts presentados hasta la fecha de referencia de las evals
+ *     (`filed` ≤ 2026-12-09): regenerar otro día no mete un filing nuevo y los
+ *     valores esperados no se mueven (Decisión 17.a).
  * - Comprueba que los señuelos siguen ahí y falla si alguno falta: sin ellos,
  *   las trampas que prueban las evals dejarían de existir.
  * - Cada fact va en una línea, así un cambio de datos se lee en el diff.
@@ -29,6 +32,7 @@ const TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json";
 const COMPANY_FACTS_BASE_URL = "https://data.sec.gov/api/xbrl/companyfacts/";
 const TICKERS = ["AMD", "SOFI", "ELF"];
 const MIN_END = "2020-01-01";
+const MAX_FILED = "2026-12-09";
 const OUT_DIR = join("evals", "fixtures", "sec");
 const TIMEOUT_MS = 30_000;
 // Muy por debajo del tope de 10 pedidos/s de la SEC.
@@ -50,10 +54,14 @@ const METRIC_TAGS = [
   "us-gaap:GrossProfit",
   "us-gaap:OperatingIncomeLoss",
   "us-gaap:NetIncomeLoss",
+  "us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic",
   "us-gaap:ProfitLoss",
   // operatingCashFlow
   "us-gaap:NetCashProvidedByUsedInOperatingActivities",
   "us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+  // capitalExpenditures (Decisión 17.a)
+  "us-gaap:PaymentsToAcquireProductiveAssets",
+  "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
   // EPS
   "us-gaap:EarningsPerShareBasic",
   "us-gaap:EarningsPerShareDiluted",
@@ -74,10 +82,12 @@ const CLASSIFICATION_TAGS = ["us-gaap:NoninterestIncome"];
  * nada. Cada uno se verifica después de recortar.
  */
 const DECOY_TAGS = [
-  // SOFI: el otro "ingreso neto", el de los accionistas comunes (difiere con preferidas).
-  "us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic",
   // AMD: tiene intereses netos, pero no es un banco.
   "us-gaap:InterestIncomeExpenseNet",
+  // AMD: capex devengado y todavía no pagado; no es un pago del período.
+  "us-gaap:CapitalExpendituresIncurredButNotYetPaid",
+  // SOFI: línea de software aparte de su capex, que no se suma.
+  "us-gaap:PaymentsForSoftware",
 ];
 
 const KEEP_TAGS = new Set([...METRIC_TAGS, ...CLASSIFICATION_TAGS, ...DECOY_TAGS]);
@@ -102,6 +112,8 @@ const DECOYS = [
     check: (facts) => usd(facts.SOFI, "us-gaap", "NoninterestIncome").length > 0,
   },
   {
+    // Desde la 4b es respaldo de la ganancia neta en `standard`, pero SOFI es
+    // banco y la informa además de NetIncomeLoss: sigue siendo un señuelo.
     name: "SOFI: NetIncomeLossAvailableToCommonStockholdersBasic",
     check: (facts) =>
       usd(facts.SOFI, "us-gaap", "NetIncomeLossAvailableToCommonStockholdersBasic").length > 0,
@@ -164,6 +176,36 @@ const DECOYS = [
         revenue.some((fact) => fact.start === start && fact.end === end && fact.val === val);
       return has("2024-12-29", "2025-12-27", 34_639_000_000) && has("2024-12-29", "2025-09-27", 24_369_000_000);
     },
+  },
+  {
+    name: "AMD: capex de 9 y 6 meses de 2026 (para derivar el Q3: 1.845 M − 1.197 M)",
+    check: (facts) => {
+      const capex = usd(facts.AMD, "us-gaap", "PaymentsToAcquirePropertyPlantAndEquipment");
+      const has = (start, end, val) =>
+        capex.some((fact) => fact.start === start && fact.end === end && fact.val === val);
+      return has("2025-12-28", "2026-09-26", 1_845_000_000) && has("2025-12-28", "2026-06-27", 1_197_000_000);
+    },
+  },
+  {
+    name: "AMD: CapitalExpendituresIncurredButNotYetPaid (capex devengado, no pagado)",
+    check: (facts) => usd(facts.AMD, "us-gaap", "CapitalExpendituresIncurredButNotYetPaid").length > 0,
+  },
+  {
+    name: "SOFI: capex del 6M 2026 en ProductiveAssets y del 9M 2026 en PropertyPlantAndEquipment",
+    check: (facts) => {
+      const at = (tag, end) =>
+        usd(facts.SOFI, "us-gaap", tag).filter((fact) => fact.start === "2026-01-01" && fact.end === end);
+      return (
+        at("PaymentsToAcquireProductiveAssets", "2026-06-30").length > 0 &&
+        at("PaymentsToAcquireProductiveAssets", "2026-09-30").length === 0 &&
+        at("PaymentsToAcquirePropertyPlantAndEquipment", "2026-09-30").length > 0 &&
+        at("PaymentsToAcquirePropertyPlantAndEquipment", "2026-06-30").length === 0
+      );
+    },
+  },
+  {
+    name: "SOFI: PaymentsForSoftware (línea aparte, no se suma)",
+    check: (facts) => usd(facts.SOFI, "us-gaap", "PaymentsForSoftware").length > 0,
   },
 ];
 
@@ -264,7 +306,7 @@ function trimCompanyFacts(companyFacts) {
       if (!KEEP_TAGS.has(`${taxonomy}:${tag}`)) continue;
       const units = {};
       for (const [unit, items] of Object.entries(concept.units)) {
-        const kept = items.filter((fact) => fact.end >= MIN_END);
+        const kept = items.filter((fact) => fact.end >= MIN_END && fact.filed <= MAX_FILED);
         if (kept.length > 0) units[unit] = kept;
       }
       if (Object.keys(units).length === 0) continue;

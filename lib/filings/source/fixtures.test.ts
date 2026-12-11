@@ -217,4 +217,40 @@ describe("SEC fixtures keep their decoys", () => {
     assert.ok(has("2024-12-29", "2025-12-27", 34_639_000_000));
     assert.ok(has("2024-12-29", "2025-09-27", 24_369_000_000));
   });
+
+  // --- Sección 4b (Decisión 17.a) -------------------------------------------------
+
+  it("keeps no fact filed after the reference date, 2026-12-09", async () => {
+    for (const ticker of Object.keys(COMPANIES) as FixtureTicker[]) {
+      const facts = allFacts(await loadFacts(source, ticker));
+      assert.ok(facts.every((fact) => fact.filed <= "2026-12-09"), `${ticker} has a later filing`);
+    }
+  });
+
+  it("keeps AMD's capex to derive Q3 2026 (1,845 M − 1,197 M) and its accrued-not-paid decoy", async () => {
+    const amd = await loadFacts(source, "AMD");
+    const capex = usd(amd, "PaymentsToAcquirePropertyPlantAndEquipment");
+    const has = (start: string, end: string, val: number) =>
+      capex.some((fact) => fact.start === start && fact.end === end && fact.val === val);
+    assert.ok(has("2025-12-28", "2026-09-26", 1_845_000_000));
+    assert.ok(has("2025-12-28", "2026-06-27", 1_197_000_000));
+    assert.ok(usd(amd, "CapitalExpendituresIncurredButNotYetPaid").length > 0);
+  });
+
+  it("keeps SOFI's mid-year capex tag switch and its separate software line", async () => {
+    const sofi = await loadFacts(source, "SOFI");
+    const at = (tag: string, end: string) =>
+      usd(sofi, tag).filter((fact) => fact.start === "2026-01-01" && fact.end === end);
+    assert.ok(at("PaymentsToAcquireProductiveAssets", "2026-06-30").some((fact) => fact.val === 164_124_000));
+    assert.equal(at("PaymentsToAcquireProductiveAssets", "2026-09-30").length, 0);
+    assert.ok(at("PaymentsToAcquirePropertyPlantAndEquipment", "2026-09-30").length > 0);
+    assert.equal(at("PaymentsToAcquirePropertyPlantAndEquipment", "2026-06-30").length, 0);
+    assert.ok(usd(sofi, "PaymentsForSoftware").length > 0);
+  });
+
+  it("keeps ELF's capex", async () => {
+    const elf = await loadFacts(source, "ELF");
+    const capex = usd(elf, "PaymentsToAcquirePropertyPlantAndEquipment");
+    assert.ok(capex.some((fact) => fact.start === "2026-04-01" && fact.end === "2026-09-30" && fact.val === 3_981_000));
+  });
 });

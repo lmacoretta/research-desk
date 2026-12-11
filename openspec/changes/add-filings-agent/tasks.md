@@ -107,7 +107,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
   - un cuerpo mal formado → `INVALID_BODY`;
   - AMD, ELF y SOFI → `ok: true` sin cambios;
   - el script muestra NU como emisor no cubierto
-- [ ] 4b.6 Fixtures (Decisión 17.a): sumar a `scripts/gen-sec-fixtures.mjs` las etiquetas de capex y `NetIncomeLossAvailableToCommonStockholdersBasic` como etiqueta del mapa, los señuelos `CapitalExpendituresIncurredButNotYetPaid` (AMD) y `PaymentsForSoftware` (SOFI) con su chequeo, y el corte `filed` ≤ 2026-12-09; regenerar; verificar:
+- [x] 4b.6 Fixtures (Decisión 17.a): sumar a `scripts/gen-sec-fixtures.mjs` las etiquetas de capex y `NetIncomeLossAvailableToCommonStockholdersBasic` como etiqueta del mapa, los señuelos `CapitalExpendituresIncurredButNotYetPaid` (AMD) y `PaymentsForSoftware` (SOFI) con su chequeo, y el corte `filed` ≤ 2026-12-09; regenerar; verificar:
   - el script informa `ok` en todos los señuelos, viejos y nuevos;
   - el test de fixtures comprueba los señuelos nuevos y el cambio de etiqueta de capex de SOFI (6M 2026 en `PaymentsToAcquireProductiveAssets`, 9M 2026 en `PaymentsToAcquirePropertyPlantAndEquipment`);
   - ningún fact de los fixtures tiene `filed` posterior a 2026-12-09;

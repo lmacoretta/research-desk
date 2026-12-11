@@ -657,6 +657,60 @@
           ]
         }
       },
+      "PaymentsToAcquireProductiveAssets": {
+        "label": "Payments to Acquire Productive Assets",
+        "description": "The cash outflow for purchases of and capital improvements on property, plant and equipment (capital expenditures), software, and other intangible assets.",
+        "units": {
+          "USD": [
+            {"start":"2020-01-01","end":"2020-06-30","val":8831000,"accn":"0001818874-21-000037","fy":2021,"fp":"Q2","form":"10-Q","filed":"2021-08-16"},
+            {"start":"2020-01-01","end":"2020-09-30","val":17617000,"accn":"0001818874-21-000081","fy":2021,"fp":"Q3","form":"10-Q","filed":"2021-11-15"},
+            {"start":"2020-01-01","end":"2020-12-31","val":24549000,"accn":"0001818874-22-000031","fy":2021,"fp":"FY","form":"10-K","filed":"2022-03-01"},
+            {"start":"2020-01-01","end":"2020-12-31","val":24549000,"accn":"0001818874-23-000018","fy":2022,"fp":"FY","form":"10-K","filed":"2023-03-01","frame":"CY2020"},
+            {"start":"2021-01-01","end":"2021-03-31","val":7445000,"accn":"0001818874-22-000071","fy":2022,"fp":"Q1","form":"10-Q","filed":"2022-05-10","frame":"CY2021Q1"},
+            {"start":"2021-01-01","end":"2021-06-30","val":26808000,"accn":"0001818874-21-000037","fy":2021,"fp":"Q2","form":"10-Q","filed":"2021-08-16"},
+            {"start":"2021-01-01","end":"2021-06-30","val":26808000,"accn":"0001818874-22-000185","fy":2022,"fp":"Q2","form":"10-Q","filed":"2022-08-09"},
+            {"start":"2021-01-01","end":"2021-09-30","val":38445000,"accn":"0001818874-21-000081","fy":2021,"fp":"Q3","form":"10-Q","filed":"2021-11-15"},
+            {"start":"2021-01-01","end":"2021-09-30","val":38445000,"accn":"0001818874-22-000241","fy":2022,"fp":"Q3","form":"10-Q","filed":"2022-11-09"},
+            {"start":"2021-01-01","end":"2021-12-31","val":52261000,"accn":"0001818874-22-000031","fy":2021,"fp":"FY","form":"10-K","filed":"2022-03-01"},
+            {"start":"2021-01-01","end":"2021-12-31","val":52261000,"accn":"0001818874-23-000018","fy":2022,"fp":"FY","form":"10-K","filed":"2023-03-01"},
+            {"start":"2021-01-01","end":"2021-12-31","val":52261000,"accn":"0001818874-24-000026","fy":2023,"fp":"FY","form":"10-K","filed":"2024-02-27","frame":"CY2021"},
+            {"start":"2022-01-01","end":"2022-03-31","val":25114000,"accn":"0001818874-22-000071","fy":2022,"fp":"Q1","form":"10-Q","filed":"2022-05-10"},
+            {"start":"2022-01-01","end":"2022-03-31","val":25114000,"accn":"0001818874-23-000095","fy":2023,"fp":"Q1","form":"10-Q","filed":"2023-05-10","frame":"CY2022Q1"},
+            {"start":"2022-01-01","end":"2022-06-30","val":50028000,"accn":"0001818874-22-000185","fy":2022,"fp":"Q2","form":"10-Q","filed":"2022-08-09"},
+            {"start":"2022-01-01","end":"2022-06-30","val":47017000,"accn":"0001818874-23-000144","fy":2023,"fp":"Q2","form":"10-Q","filed":"2023-08-08"},
+            {"start":"2022-01-01","end":"2022-09-30","val":75976000,"accn":"0001818874-22-000241","fy":2022,"fp":"Q3","form":"10-Q","filed":"2022-11-09"},
+            {"start":"2022-01-01","end":"2022-09-30","val":70460000,"accn":"0001818874-23-000173","fy":2023,"fp":"Q3","form":"10-Q","filed":"2023-11-08"},
+            {"start":"2022-01-01","end":"2022-12-31","val":93201000,"accn":"0001818874-23-000018","fy":2022,"fp":"FY","form":"10-K","filed":"2023-03-01"},
+            {"start":"2022-01-01","end":"2022-12-31","val":93201000,"accn":"0001818874-24-000026","fy":2023,"fp":"FY","form":"10-K","filed":"2024-02-27"},
+            {"start":"2022-01-01","end":"2022-12-31","val":93201000,"accn":"0001818874-25-000016","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-24","frame":"CY2022"},
+            {"start":"2023-01-01","end":"2023-03-31","val":23720000,"accn":"0001818874-23-000095","fy":2023,"fp":"Q1","form":"10-Q","filed":"2023-05-10"},
+            {"start":"2023-01-01","end":"2023-03-31","val":23720000,"accn":"0001818874-24-000121","fy":2024,"fp":"Q1","form":"10-Q","filed":"2024-05-07","frame":"CY2023Q1"},
+            {"start":"2023-01-01","end":"2023-06-30","val":49071000,"accn":"0001818874-23-000144","fy":2023,"fp":"Q2","form":"10-Q","filed":"2023-08-08"},
+            {"start":"2023-01-01","end":"2023-06-30","val":49071000,"accn":"0001818874-24-000175","fy":2024,"fp":"Q2","form":"10-Q","filed":"2024-08-06"},
+            {"start":"2023-01-01","end":"2023-09-30","val":77115000,"accn":"0001818874-23-000173","fy":2023,"fp":"Q3","form":"10-Q","filed":"2023-11-08"},
+            {"start":"2023-01-01","end":"2023-09-30","val":77115000,"accn":"0001818874-24-000233","fy":2024,"fp":"Q3","form":"10-Q","filed":"2024-11-07"},
+            {"start":"2023-01-01","end":"2023-12-31","val":111409000,"accn":"0001818874-24-000026","fy":2023,"fp":"FY","form":"10-K","filed":"2024-02-27"},
+            {"start":"2023-01-01","end":"2023-12-31","val":111409000,"accn":"0001818874-25-000016","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-24"},
+            {"start":"2023-01-01","end":"2023-12-31","val":111409000,"accn":"0001818874-26-000013","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-17","frame":"CY2023"},
+            {"start":"2024-01-01","end":"2024-03-31","val":31984000,"accn":"0001818874-24-000121","fy":2024,"fp":"Q1","form":"10-Q","filed":"2024-05-07"},
+            {"start":"2024-01-01","end":"2024-03-31","val":31984000,"accn":"0001818874-25-000072","fy":2025,"fp":"Q1","form":"10-Q","filed":"2025-05-06","frame":"CY2024Q1"},
+            {"start":"2024-01-01","end":"2024-06-30","val":68696000,"accn":"0001818874-24-000175","fy":2024,"fp":"Q2","form":"10-Q","filed":"2024-08-06"},
+            {"start":"2024-01-01","end":"2024-06-30","val":68696000,"accn":"0001818874-25-000180","fy":2025,"fp":"Q2","form":"10-Q","filed":"2025-08-07"},
+            {"start":"2024-01-01","end":"2024-09-30","val":112002000,"accn":"0001818874-24-000233","fy":2024,"fp":"Q3","form":"10-Q","filed":"2024-11-07"},
+            {"start":"2024-01-01","end":"2024-09-30","val":112002000,"accn":"0001818874-25-000210","fy":2025,"fp":"Q3","form":"10-Q","filed":"2025-11-06"},
+            {"start":"2024-01-01","end":"2024-12-31","val":154265000,"accn":"0001818874-25-000016","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-24"},
+            {"start":"2024-01-01","end":"2024-12-31","val":154265000,"accn":"0001818874-26-000013","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-17","frame":"CY2024"},
+            {"start":"2025-01-01","end":"2025-03-31","val":52604000,"accn":"0001818874-25-000072","fy":2025,"fp":"Q1","form":"10-Q","filed":"2025-05-06"},
+            {"start":"2025-01-01","end":"2025-03-31","val":52604000,"accn":"0001818874-26-000037","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-05-07","frame":"CY2025Q1"},
+            {"start":"2025-01-01","end":"2025-06-30","val":116069000,"accn":"0001818874-25-000180","fy":2025,"fp":"Q2","form":"10-Q","filed":"2025-08-07"},
+            {"start":"2025-01-01","end":"2025-06-30","val":116069000,"accn":"0001818874-26-000054","fy":2026,"fp":"Q2","form":"10-Q","filed":"2026-08-06"},
+            {"start":"2025-01-01","end":"2025-09-30","val":176047000,"accn":"0001818874-25-000210","fy":2025,"fp":"Q3","form":"10-Q","filed":"2025-11-06"},
+            {"start":"2025-01-01","end":"2025-12-31","val":242444000,"accn":"0001818874-26-000013","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-17","frame":"CY2025"},
+            {"start":"2026-01-01","end":"2026-03-31","val":67551000,"accn":"0001818874-26-000037","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-05-07","frame":"CY2026Q1"},
+            {"start":"2026-01-01","end":"2026-06-30","val":164124000,"accn":"0001818874-26-000054","fy":2026,"fp":"Q2","form":"10-Q","filed":"2026-08-06"}
+          ]
+        }
+      },
       "RevenueFromContractWithCustomerExcludingAssessedTax": {
         "label": "Revenue from Contract with Customer, Excluding Assessed Tax",
         "description": "Amount, excluding tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer. Tax collected from customer is tax assessed by governmental authority that is both imposed on and concurrent with specific revenue-producing transaction, including, but not limited to, sales, use, value added and excise.",
@@ -974,6 +1028,26 @@
             {"start":"2026-04-01","end":"2026-06-30","val":1284303000,"accn":"0001818874-26-000054","fy":2026,"fp":"Q2","form":"10-Q","filed":"2026-08-06","frame":"CY2026Q2"},
             {"start":"2026-01-01","end":"2026-09-30","val":1284450000,"accn":"0001818874-26-000070","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-05"},
             {"start":"2026-07-01","end":"2026-09-30","val":1292541000,"accn":"0001818874-26-000070","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-05","frame":"CY2026Q3"}
+          ]
+        }
+      },
+      "PaymentsForSoftware": {
+        "label": "Payments for Software",
+        "description": "The cash outflow associated with the development, modification or acquisition of software programs or applications for internal use (that is, not to be sold, leased or otherwise marketed to others) that qualify for capitalization.",
+        "units": {
+          "USD": [
+            {"start":"2025-01-01","end":"2025-09-30","val":7351000,"accn":"0001818874-26-000070","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-05"},
+            {"start":"2026-01-01","end":"2026-09-30","val":3856000,"accn":"0001818874-26-000070","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-05"}
+          ]
+        }
+      },
+      "PaymentsToAcquirePropertyPlantAndEquipment": {
+        "label": "Payments to Acquire Property, Plant, and Equipment",
+        "description": "The cash outflow associated with the acquisition of long-lived, physical assets that are used in the normal conduct of business to produce goods and services and not intended for resale; includes cash outflows to pay for construction of self-constructed assets.",
+        "units": {
+          "USD": [
+            {"start":"2025-01-01","end":"2025-09-30","val":176047000,"accn":"0001818874-26-000070","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-05"},
+            {"start":"2026-01-01","end":"2026-09-30","val":265581000,"accn":"0001818874-26-000070","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-05"}
           ]
         }
       }
