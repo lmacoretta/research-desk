@@ -185,7 +185,7 @@ describe("SEC rate limit", () => {
         calls += 1;
         return new Response("{}", { status: 200 });
       },
-      timeoutMs: 1_000,
+      timeouts: { companyfacts: 1_000 },
       limiter: { acquire: async () => false },
       log: (event) => logs.push(event),
     });

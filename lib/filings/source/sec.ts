@@ -26,7 +26,10 @@ import type {
  *   `Accept-Encoding: gzip, deflate` (companyfacts pesa varios MB; `fetch`
  *   descomprime solo).
  * - `redirect: "error"`: un 3xx no puede llevar el pedido, con el User-Agent,
- *   a otro host. Timeout de 10 s con `AbortSignal.timeout`.
+ *   a otro host. Timeout por endpoint con `AbortSignal.timeout`, que cubre
+ *   también la lectura del cuerpo: 10 s para el mapa y 30 s para companyfacts
+ *   (JPM pesa 8 MB y su primer pedido venció a los 10 s en la validación
+ *   amplia, Decisión 17.c).
  * - Errores como valores, con el mapeo compartido de `lib/tools/errors`. El
  *   404 de companyfacts es `NOT_FOUND` (empresa sin XBRL); el del mapa no es
  *   un "no hay datos" sino un archivo que no está donde debería, así que es
@@ -34,22 +37,28 @@ import type {
  * - La SEC responde 403 tanto a un User-Agent rechazado como a un exceso de
  *   pedidos: el log registra el status para distinguirlo a mano.
  * - Antes de cada pedido se pide turno al limitador global (5 pedidos/s,
- *   `rate-limit.ts`). Si el turno tardaría más que el timeout, el pedido no
- *   sale y vuelve `RATE_LIMITED`.
+ *   `rate-limit.ts`). Si el turno tardaría más que el timeout del endpoint,
+ *   el pedido no sale y vuelve `RATE_LIMITED`.
  * - El log registra endpoint, status o nombre del error. Nunca la URL, los
  *   headers ni el cuerpo: el User-Agent es un dato personal.
- * - `fetch`, el reloj, el limitador y el log se inyectan para testear sin red.
+ * - `fetch`, el reloj, el limitador, la señal de timeout y el log se inyectan
+ *   para testear sin red.
  */
 
 export const SEC_TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json";
 export const SEC_COMPANY_FACTS_BASE_URL = "https://data.sec.gov/api/xbrl/companyfacts/";
-export const SEC_TIMEOUT_MS = 10_000;
+
+export type SecEndpoint = "tickers" | "companyfacts";
+
+/** Tope de cada pedido, incluida la lectura del cuerpo. */
+export const SEC_TIMEOUTS_MS: Readonly<Record<SecEndpoint, number>> = {
+  tickers: 10_000,
+  companyfacts: 30_000,
+};
 
 export function companyFactsUrl(cik: Cik): URL {
   return new URL(`${cikResourceName(cik)}.json`, SEC_COMPANY_FACTS_BASE_URL);
 }
-
-export type SecEndpoint = "tickers" | "companyfacts";
 
 export type FetchLike = (url: URL, init: RequestInit) => Promise<Response>;
 
@@ -63,7 +72,9 @@ export type SecSourceOptions = {
   userAgent: string;
   fetch?: FetchLike;
   now?: Clock;
-  timeoutMs?: number;
+  /** Reemplaza el tope de algún endpoint (tests). */
+  timeouts?: Partial<Record<SecEndpoint, number>>;
+  timeoutSignal?: (ms: number) => AbortSignal;
   limiter?: RateLimiter;
   log?: (event: SecLogEvent) => void;
 };
@@ -77,7 +88,8 @@ export function createSecSource(options: SecSourceOptions): FilingsSource {
     userAgent,
     fetch: fetchImpl = (url, init) => fetch(url, init),
     now = () => new Date(),
-    timeoutMs = SEC_TIMEOUT_MS,
+    timeouts = {},
+    timeoutSignal = (ms) => AbortSignal.timeout(ms),
     limiter = getSecRateLimiter(),
     log = defaultLog,
   } = options;
@@ -87,6 +99,7 @@ export function createSecSource(options: SecSourceOptions): FilingsSource {
     url: URL,
     notFoundCode: ToolErrorCode,
   ): Promise<SourceResult<unknown>> {
+    const timeoutMs = timeouts[endpoint] ?? SEC_TIMEOUTS_MS[endpoint];
     if (!(await limiter.acquire(timeoutMs))) {
       log({ endpoint, errorName: "RateLimitWait" });
       return { ok: false, error: toolError("RATE_LIMITED") };
@@ -103,7 +116,7 @@ export function createSecSource(options: SecSourceOptions): FilingsSource {
           "Accept-Encoding": "gzip, deflate",
           Accept: "application/json",
         },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: timeoutSignal(timeoutMs),
         redirect: "error",
         cache: "no-store",
       });

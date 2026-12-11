@@ -5,7 +5,8 @@ import { inspect } from "node:util";
 import { tickerSchema } from "@/lib/tools/ticker";
 import {
   createSecSource,
-  SEC_TIMEOUT_MS,
+  SEC_TIMEOUTS_MS,
+  type SecEndpoint,
   type FetchLike,
   type SecLogEvent,
 } from "@/lib/filings/source/sec";
@@ -46,14 +47,18 @@ function jsonResponse(body: unknown, status = 200): Response {
 // Sin esperas: el limitador tiene sus propios tests en rate-limit.test.ts.
 const noWait: RateLimiter = { acquire: async () => true };
 
-function source(fetch: FetchLike, logs: SecLogEvent[] = [], timeoutMs?: number) {
+function source(
+  fetch: FetchLike,
+  logs: SecLogEvent[] = [],
+  timeouts?: Partial<Record<SecEndpoint, number>>,
+) {
   return createSecSource({
     userAgent: USER_AGENT,
     fetch,
     now: () => FIXED_NOW,
     limiter: noWait,
     log: (event) => logs.push(event),
-    timeoutMs,
+    timeouts,
   });
 }
 
@@ -102,8 +107,41 @@ describe("createSecSource requests", () => {
     });
   });
 
-  it("uses a 10 second timeout by default", () => {
-    assert.equal(SEC_TIMEOUT_MS, 10_000);
+  it("uses 10 seconds for the ticker map and 30 for companyfacts by default", () => {
+    assert.deepEqual(SEC_TIMEOUTS_MS, { tickers: 10_000, companyfacts: 30_000 });
+  });
+
+  it("gives each endpoint its own timeout, for the request and for the rate limiter wait", async () => {
+    const signalTimeouts: number[] = [];
+    const waits: number[] = [];
+    const logs: SecLogEvent[] = [];
+    const { fetch } = fakeFetch((url) =>
+      url.href === TICKERS_URL ? jsonResponse(TICKER_MAP_BODY) : jsonResponse({}, 503),
+    );
+    const sec = createSecSource({
+      userAgent: USER_AGENT,
+      fetch,
+      now: () => FIXED_NOW,
+      limiter: {
+        acquire: async (maxWaitMs) => {
+          waits.push(maxWaitMs);
+          return true;
+        },
+      },
+      timeoutSignal: (ms) => {
+        signalTimeouts.push(ms);
+        return AbortSignal.timeout(ms);
+      },
+      log: (event) => logs.push(event),
+    });
+
+    await sec.tickerMap();
+    await sec.companyFacts(AMD_CIK);
+
+    assert.deepEqual(signalTimeouts, [10_000, 30_000]);
+    assert.deepEqual(waits, [10_000, 30_000]);
+    assert.ok(!inspect(logs).includes(USER_AGENT));
+    assert.ok(!inspect(logs).includes("data.sec.gov"));
   });
 });
 
@@ -175,7 +213,7 @@ describe("createSecSource error mapping", () => {
     // El timer de `AbortSignal.timeout` no mantiene vivo el proceso: este sí,
     // mientras el test espera el corte.
     const keepAlive = setTimeout(() => undefined, 5_000);
-    const result = await source(fetch, logs, 20).companyFacts(AMD_CIK);
+    const result = await source(fetch, logs, { companyfacts: 20 }).companyFacts(AMD_CIK);
     clearTimeout(keepAlive);
 
     assert.equal(!result.ok && result.error.code, "UPSTREAM_UNAVAILABLE");
