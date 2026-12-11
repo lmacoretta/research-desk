@@ -28,7 +28,7 @@ import {
  *   pone en `RevenueFromContractWithCustomerExcludingAssessedTax` solo sus
  *   comisiones (163,4 M en el Q3 2026), no su ingreso total (1.385,1 M). Con
  *   la etiqueta equivocada no hay error: hay un número creíble y falso.
- * - Un banco no tiene ganancia bruta ni resultado operativo: son "no aplica",
+ * - Un banco no tiene ganancia bruta, resultado operativo ni free cash flow: son "no aplica",
  *   aunque existan facts viejos de esas etiquetas (los de la SPAC de SOFI).
  * - La etiqueta se elige **por período**: gana la primera de la lista que
  *   tenga ese `start`/`end` exacto. Una derivación pide la misma etiqueta en
@@ -49,12 +49,21 @@ export type Template = {
   companyType: CompanyType;
   matches(facts: CompanyFacts, windowStart: string): boolean;
   metrics: Readonly<Record<ReportedMetricId, MetricTags>>;
+  /** Si el free cash flow (flujo operativo − capex) tiene sentido para este tipo. */
+  freeCashFlow: "derived" | "notApplicable";
 };
 
 const COMMON_METRICS = {
   operatingCashFlow: [
     "us-gaap:NetCashProvidedByUsedInOperatingActivities",
     "us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+  ],
+  // Capex (Decisión 17.a): una sola etiqueta por período, sin sumar. La amplia
+  // primero (incluye intangibles y software capitalizado); `PaymentsForSoftware`
+  // o `CapitalExpendituresIncurredButNotYetPaid` (devengado, no pagado) no entran.
+  capitalExpenditures: [
+    "us-gaap:PaymentsToAcquireProductiveAssets",
+    "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
   ],
   epsBasic: ["us-gaap:EarningsPerShareBasic", "us-gaap:EarningsPerShareBasicAndDiluted"],
   epsDiluted: ["us-gaap:EarningsPerShareDiluted", "us-gaap:EarningsPerShareBasicAndDiluted"],
@@ -87,6 +96,7 @@ export const STANDARD_TEMPLATE = {
     ],
     ...COMMON_METRICS,
   },
+  freeCashFlow: "derived",
 } as const satisfies Template;
 
 /** `true` si la etiqueta tiene algún fact de 10-K/10-Q que termina dentro de la ventana. */
@@ -110,6 +120,9 @@ export const BANK_TEMPLATE = {
     netIncome: ["us-gaap:NetIncomeLoss"],
     ...COMMON_METRICS,
   },
+  // El flujo operativo de un banco incluye originar y vender préstamos (SOFI:
+  // −9.217,6 M en 9 meses): "operativo − capex" no mide caja libre.
+  freeCashFlow: "notApplicable",
 } as const satisfies Template;
 
 /** Plantillas en orden de prueba; la última coincide siempre. */

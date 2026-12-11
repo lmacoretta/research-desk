@@ -14,6 +14,8 @@ export const METRIC_IDS = [
   "operatingIncome",
   "netIncome",
   "operatingCashFlow",
+  "capitalExpenditures",
+  "freeCashFlow",
   "epsBasic",
   "epsDiluted",
   "weightedSharesBasic",
@@ -26,13 +28,15 @@ export const METRIC_IDS = [
 export const metricIdSchema = z.enum(METRIC_IDS);
 export type MetricId = z.infer<typeof metricIdSchema>;
 
-/** Métricas de monto: las únicas que pueden restarse y tener crecimiento (Decisión 8.9). */
+/** Métricas de monto: las únicas que pueden restarse y tener crecimiento (Decisiones 8.9 y 17.a). */
 export const AMOUNT_METRIC_IDS = [
   "revenue",
   "grossProfit",
   "operatingIncome",
   "netIncome",
   "operatingCashFlow",
+  "capitalExpenditures",
+  "freeCashFlow",
 ] as const satisfies readonly MetricId[];
 export type AmountMetricId = (typeof AMOUNT_METRIC_IDS)[number];
 
@@ -44,11 +48,15 @@ export const MARGIN_NUMERATORS = {
 } as const satisfies Record<string, AmountMetricId>;
 export type MarginMetricId = keyof typeof MARGIN_NUMERATORS;
 
-/** Métricas que salen de facts de la SEC (todas menos los márgenes). */
-export type ReportedMetricId = Exclude<MetricId, MarginMetricId>;
+/** Métricas que se calculan siempre en código, nunca salen de un fact (Decisión 17.a). */
+export const COMPUTED_METRIC_IDS = ["freeCashFlow"] as const satisfies readonly MetricId[];
+export type ComputedMetricId = (typeof COMPUTED_METRIC_IDS)[number];
+
+/** Métricas que salen de facts de la SEC (todas menos los márgenes y el free cash flow). */
+export type ReportedMetricId = Exclude<MetricId, MarginMetricId | ComputedMetricId>;
 
 function isReportedMetric(metric: MetricId): metric is ReportedMetricId {
-  return !(metric in MARGIN_NUMERATORS);
+  return !(metric in MARGIN_NUMERATORS) && !COMPUTED_METRIC_IDS.some((computed) => computed === metric);
 }
 
 export const REPORTED_METRIC_IDS: readonly ReportedMetricId[] = METRIC_IDS.filter(isReportedMetric);
@@ -56,12 +64,22 @@ export const REPORTED_METRIC_IDS: readonly ReportedMetricId[] = METRIC_IDS.filte
 /*
  * Clase de cada métrica, que decide cómo se obtiene un período:
  * - `incomeFlow`: estado de resultados; el Q4 puede derivarse como FY − 9M.
- * - `cashFlow`: viene acumulado; los trimestres se derivan por diferencia.
+ * - `cashFlow`: viene acumulado; los trimestres se derivan por diferencia
+ *   (flujo operativo y capex).
+ * - `freeCashFlow`: flujo operativo − capex del mismo período, siempre
+ *   derivado (Decisión 17.a).
  * - `perShare` y `weightedShares`: nunca se restan.
  * - `instant`: un valor a la fecha de cierre.
  * - `margin`: se calcula sobre los ingresos del mismo período.
  */
-export type MetricKind = "incomeFlow" | "cashFlow" | "perShare" | "weightedShares" | "instant" | "margin";
+export type MetricKind =
+  | "incomeFlow"
+  | "cashFlow"
+  | "freeCashFlow"
+  | "perShare"
+  | "weightedShares"
+  | "instant"
+  | "margin";
 
 export const VALUE_UNITS = ["USD", "USD/shares", "shares", "percent"] as const;
 export const valueUnitSchema = z.enum(VALUE_UNITS);
@@ -73,6 +91,8 @@ export const METRICS: Readonly<Record<MetricId, { kind: MetricKind; unit: ValueU
   operatingIncome: { kind: "incomeFlow", unit: "USD" },
   netIncome: { kind: "incomeFlow", unit: "USD" },
   operatingCashFlow: { kind: "cashFlow", unit: "USD" },
+  capitalExpenditures: { kind: "cashFlow", unit: "USD" },
+  freeCashFlow: { kind: "freeCashFlow", unit: "USD" },
   epsBasic: { kind: "perShare", unit: "USD/shares" },
   epsDiluted: { kind: "perShare", unit: "USD/shares" },
   weightedSharesBasic: { kind: "weightedShares", unit: "shares" },
@@ -254,7 +274,7 @@ export type NormalizedPeriod = z.infer<typeof normalizedPeriodSchema>;
  * Todo lo que se sabe de una empresa, ya normalizado. Es lo que se cachea y
  * de donde la herramienta recorta lo pedido.
  * - `periods`: solo los que terminan desde `windowStart`, del más reciente al
- *   más viejo, con las 13 métricas y el crecimiento de las 5 de monto.
+ *   más viejo, con las 15 métricas y el crecimiento de las 7 de monto.
  * - `periodsBeforeWindow`: los anteriores, solo con su identificación (sin
  *   valores). Sirven para decir que un trimestre pedido es anterior al
  *   historial, no que falta (`outsideWindow`, Decisión 9).

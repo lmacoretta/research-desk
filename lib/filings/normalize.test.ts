@@ -130,12 +130,20 @@ describe("forma del dataset", () => {
     }
   });
 
-  it("cada período trae las 13 métricas y el crecimiento de las 5 de monto", () => {
+  it("cada período trae las 15 métricas y el crecimiento de las 7 de monto", () => {
     const period = periodOf("AMD", "FY2026-Q3");
-    assert.equal(Object.keys(period.values).length, 13);
+    assert.equal(Object.keys(period.values).length, 15);
     assert.deepEqual(
       Object.keys(period.growth).sort(),
-      ["grossProfit", "netIncome", "operatingCashFlow", "operatingIncome", "revenue"],
+      [
+        "capitalExpenditures",
+        "freeCashFlow",
+        "grossProfit",
+        "netIncome",
+        "operatingCashFlow",
+        "operatingIncome",
+        "revenue",
+      ],
     );
   });
 

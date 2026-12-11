@@ -104,5 +104,7 @@ export function computeGrowth(
     operatingIncome: of("operatingIncome"),
     netIncome: of("netIncome"),
     operatingCashFlow: of("operatingCashFlow"),
+    capitalExpenditures: of("capitalExpenditures"),
+    freeCashFlow: of("freeCashFlow"),
   };
 }

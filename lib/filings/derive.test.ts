@@ -368,3 +368,90 @@ describe("todos los estados de los fixtures validan contra el esquema", () => {
     });
   }
 });
+
+describe("capex y free cash flow (Decisión 17.a)", () => {
+  it("AMD FY2026-Q3: capex 648 M (9M − 6M) y FCF 554 M con los 4 facts", () => {
+    const values = valuesOf("AMD", "FY2026-Q3");
+    const capex = expectValue(values.capitalExpenditures);
+    assert.equal(capex.value, 648_000_000);
+    assert.equal(capex.origin, "derived");
+    assert.equal(capex.formula, "9M - 6M");
+    assert.equal(capex.sources[0].tag, "PaymentsToAcquirePropertyPlantAndEquipment");
+
+    const ocf = expectValue(values.operatingCashFlow);
+    assert.equal(ocf.value, 1_202_000_000);
+
+    const fcf = expectValue(values.freeCashFlow);
+    assert.equal(fcf.value, 554_000_000);
+    assert.equal(fcf.unit, "USD");
+    assert.equal(fcf.origin, "derived");
+    assert.equal(fcf.formula, "operatingCashFlow - capitalExpenditures");
+    assert.deepEqual(
+      fcf.sources.map((source) => [source.tag, source.start, source.end, source.val]),
+      [
+        ["NetCashProvidedByUsedInOperatingActivities", "2025-12-28", "2026-09-26", 6_523_000_000],
+        ["NetCashProvidedByUsedInOperatingActivities", "2025-12-28", "2026-06-27", 5_321_000_000],
+        ["PaymentsToAcquirePropertyPlantAndEquipment", "2025-12-28", "2026-09-26", 1_845_000_000],
+        ["PaymentsToAcquirePropertyPlantAndEquipment", "2025-12-28", "2026-06-27", 1_197_000_000],
+      ],
+    );
+    assert.ok(metricStateSchema.safeParse(fcf).success);
+  });
+
+  it("AMD FY2026-Q1: FCF con los dos operandos de 3M reportados, igual derivado", () => {
+    const values = valuesOf("AMD", "FY2026-Q1");
+    assert.equal(expectValue(values.capitalExpenditures).origin, "reported");
+    const fcf = expectValue(values.freeCashFlow);
+    assert.equal(fcf.value, 2_955_000_000 - 389_000_000);
+    assert.equal(fcf.origin, "derived");
+    assert.equal(fcf.sources.length, 2);
+  });
+
+  it("ELF FY2027-Q2: capex 2.550.000 (3.981.000 − 1.431.000)", () => {
+    const capex = expectValue(valuesOf("ELF", "FY2027-Q2").capitalExpenditures);
+    assert.equal(capex.value, 2_550_000);
+    assert.equal(capex.formula, "6M - 3M");
+  });
+
+  it("SOFI: FCF no aplica; capex del Q2 2026 derivado y del Q3 2026 no derivable por el cambio de etiqueta", () => {
+    assert.deepEqual(valuesOf("SOFI", "FY2026-Q3").freeCashFlow, { status: "not_applicable" });
+    assert.deepEqual(valuesOf("SOFI", "FY2025").freeCashFlow, { status: "not_applicable" });
+
+    const q2 = expectValue(valuesOf("SOFI", "FY2026-Q2").capitalExpenditures);
+    assert.equal(q2.value, 96_573_000);
+    assert.equal(q2.sources[0].tag, "PaymentsToAcquireProductiveAssets");
+
+    assert.deepEqual(valuesOf("SOFI", "FY2026-Q3").capitalExpenditures, {
+      status: "unavailable",
+      reason: "NOT_DERIVABLE",
+    });
+  });
+
+  it("nunca usa el capex devengado de AMD ni suma la línea de software de SOFI", () => {
+    for (const [ticker, context] of Object.entries(contexts)) {
+      for (const slot of context.slots) {
+        const capex = resolvePeriodValues(context, slot).capitalExpenditures;
+        if (capex.status !== "value") continue;
+        for (const source of capex.sources) {
+          assert.ok(
+            ["PaymentsToAcquireProductiveAssets", "PaymentsToAcquirePropertyPlantAndEquipment"].includes(source.tag),
+            `${ticker} ${slot.periodKey} ${source.tag}`,
+          );
+        }
+        assert.equal(new Set(capex.sources.map((source) => source.tag)).size, 1, `${ticker} ${slot.periodKey}`);
+      }
+    }
+  });
+
+  it("un FCF sin capex queda no derivable", () => {
+    const context = syntheticContext({
+      "us-gaap": {
+        Revenues: annualUsd(1_000),
+        NetCashProvidedByUsedInOperatingActivities: annualUsd(300),
+      },
+    });
+    const values = fy2025Values(context);
+    assert.deepEqual(values.capitalExpenditures, { status: "unavailable", reason: "NOT_REPORTED" });
+    assert.deepEqual(values.freeCashFlow, { status: "unavailable", reason: "NOT_DERIVABLE" });
+  });
+});

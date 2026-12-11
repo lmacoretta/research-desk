@@ -40,8 +40,10 @@ import {
  * Qué se deriva, y solo en código:
  * - Q4 del estado de resultados = FY − 9M, si el Q4 no fue reportado. Ningún
  *   10-Q trae el Q4; ELF sí lo trae en su 10-K y entonces gana el reportado.
- * - Flujo de caja: viene acumulado en el año. Q2 = 6M − 3M, Q3 = 9M − 6M y
- *   Q4 = FY − 9M, siempre con el mismo inicio.
+ * - Flujo de caja operativo y capex: vienen acumulados en el año. Q2 = 6M − 3M,
+ *   Q3 = 9M − 6M y Q4 = FY − 9M, siempre con el mismo inicio.
+ * - Free cash flow = flujo operativo − capex del mismo período, siempre
+ *   derivado, con los facts de los dos (Decisión 17.a). No aplica en bancos.
  * - Márgenes = numerador / ingresos × 100 del mismo período, con 2 decimales.
  * Los dos operandos de una resta salen de la misma etiqueta (`selectTag` con
  * los dos períodos); si ninguna etiqueta tiene los dos, no se deriva.
@@ -195,8 +197,29 @@ export function resolveMetric(context: CompanyContext, metric: ReportedMetricId,
       // El Q4 habría que derivarlo, y estas métricas no se restan.
       return quarter === 4 ? NOT_DERIVABLE : NOT_REPORTED;
     case "margin":
+    case "freeCashFlow":
       return NOT_REPORTED;
   }
+}
+
+export const FREE_CASH_FLOW_FORMULA = "operatingCashFlow - capitalExpenditures";
+
+/** Free cash flow = flujo operativo − capex del mismo período (Decisión 17.a). */
+export function resolveFreeCashFlow(
+  template: Template,
+  operatingCashFlow: MetricState,
+  capitalExpenditures: MetricState,
+): MetricState {
+  if (template.freeCashFlow === "notApplicable") return { status: "not_applicable" };
+  if (operatingCashFlow.status !== "value" || capitalExpenditures.status !== "value") return NOT_DERIVABLE;
+  return {
+    status: "value",
+    value: operatingCashFlow.value - capitalExpenditures.value,
+    unit: METRICS.freeCashFlow.unit,
+    origin: "derived",
+    sources: [...operatingCashFlow.sources, ...capitalExpenditures.sources],
+    formula: FREE_CASH_FLOW_FORMULA,
+  };
 }
 
 /** Margen = numerador / ingresos × 100, con 2 decimales. */
@@ -215,19 +238,23 @@ export function resolveMargin(margin: MarginMetricId, numerator: MetricState, re
   };
 }
 
-/** Las 13 métricas de un período. */
+/** Las 15 métricas de un período. */
 export function resolvePeriodValues(context: CompanyContext, slot: PeriodSlot): Record<MetricId, MetricState> {
   const at = (metric: ReportedMetricId) => resolveMetric(context, metric, slot);
   const revenue = at("revenue");
   const grossProfit = at("grossProfit");
   const operatingIncome = at("operatingIncome");
   const netIncome = at("netIncome");
+  const operatingCashFlow = at("operatingCashFlow");
+  const capitalExpenditures = at("capitalExpenditures");
   return {
     revenue,
     grossProfit,
     operatingIncome,
     netIncome,
-    operatingCashFlow: at("operatingCashFlow"),
+    operatingCashFlow,
+    capitalExpenditures,
+    freeCashFlow: resolveFreeCashFlow(context.template, operatingCashFlow, capitalExpenditures),
     epsBasic: at("epsBasic"),
     epsDiluted: at("epsDiluted"),
     weightedSharesBasic: at("weightedSharesBasic"),
@@ -239,7 +266,7 @@ export function resolvePeriodValues(context: CompanyContext, slot: PeriodSlot): 
   };
 }
 
-/** Un período con sus 13 métricas. */
+/** Un período con sus 15 métricas. */
 export type PeriodValues = { slot: PeriodSlot; values: Record<MetricId, MetricState> };
 
 /** Todos los períodos de la empresa, también los anteriores a la ventana. */

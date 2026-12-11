@@ -148,8 +148,10 @@ describe("growthStateSchema y metricGrowthSchema", () => {
 });
 
 describe("REPORTED_METRIC_IDS", () => {
-  it("son todas las métricas menos los márgenes", () => {
-    assert.equal(REPORTED_METRIC_IDS.length, 10);
+  it("son todas las métricas menos los márgenes y el free cash flow, que se calculan", () => {
+    assert.equal(REPORTED_METRIC_IDS.length, 11);
     assert.ok(!REPORTED_METRIC_IDS.some((metric) => metric.endsWith("Margin")));
+    assert.equal(new Set<string>(REPORTED_METRIC_IDS).has("freeCashFlow"), false);
+    assert.ok(REPORTED_METRIC_IDS.includes("capitalExpenditures"));
   });
 });

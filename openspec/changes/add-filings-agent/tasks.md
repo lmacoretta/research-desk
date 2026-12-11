@@ -112,7 +112,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
   - el test de fixtures comprueba los señuelos nuevos y el cambio de etiqueta de capex de SOFI (6M 2026 en `PaymentsToAcquireProductiveAssets`, 9M 2026 en `PaymentsToAcquirePropertyPlantAndEquipment`);
   - ningún fact de los fixtures tiene `filed` posterior a 2026-12-09;
   - `npm test` pasa sin cambiar valores esperados
-- [ ] 4b.7 Capex y free cash flow (Decisión 17.a): `capitalExpenditures` (`cashFlow`) y `freeCashFlow` (clase nueva, siempre derivado, `not_applicable` en `bank`) en `schemas.ts`, `templates.ts`, `derive.ts` y `growth.ts`; verificar con tests sobre los fixtures:
+- [x] 4b.7 Capex y free cash flow (Decisión 17.a): `capitalExpenditures` (`cashFlow`) y `freeCashFlow` (clase nueva, siempre derivado, `not_applicable` en `bank`) en `schemas.ts`, `templates.ts`, `derive.ts` y `growth.ts`; verificar con tests sobre los fixtures:
   - AMD FY2026-Q3: capex 648.000.000 (9M − 6M) y FCF 554.000.000 con `origin: "derived"`, la fórmula y 4 facts en la procedencia;
   - AMD FY2026-Q1: FCF con los dos operandos de 3M reportados, igual con `origin: "derived"`;
   - AMD FY2026-Q3: FCF `yoy` −70,86 % (base 1.901.000.000) y `qoq` −64,44 % (base 1.558.000.000);

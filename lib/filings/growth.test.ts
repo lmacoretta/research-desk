@@ -178,3 +178,34 @@ describe("qué métricas tienen crecimiento", () => {
     }
   });
 });
+
+describe("free cash flow (Decisión 17.a)", () => {
+  it("AMD FY2026-Q3: yoy −70,86 % contra 1.901 M y qoq −64,44 % contra 1.558 M", () => {
+    const growth = metricGrowth("AMD", "FY2026-Q3", "freeCashFlow");
+
+    const yoy = expectGrowthValue(growth.yoy);
+    assert.equal(yoy.value, -70.86);
+    assert.equal(yoy.operands.current.value, 554_000_000);
+    assert.equal(yoy.operands.previous.periodKey, "FY2025-Q3");
+    assert.equal(yoy.operands.previous.value, 1_901_000_000);
+    assert.equal(yoy.operands.previous.formula, "operatingCashFlow - capitalExpenditures");
+
+    const qoq = expectGrowthValue(growth.qoq);
+    assert.equal(qoq.value, -64.44);
+    assert.equal(qoq.operands.previous.periodKey, "FY2026-Q2");
+    assert.equal(qoq.operands.previous.value, 1_558_000_000);
+  });
+
+  it("SOFI: crecimiento del free cash flow not_applicable", () => {
+    assert.deepEqual(metricGrowth("SOFI", "FY2026-Q3", "freeCashFlow"), {
+      yoy: { status: "not_applicable" },
+      qoq: { status: "not_applicable" },
+    });
+  });
+
+  it("el capex también tiene crecimiento: AMD FY2026-Q3 qoq contra 808 M", () => {
+    const qoq = expectGrowthValue(metricGrowth("AMD", "FY2026-Q3", "capitalExpenditures").qoq);
+    assert.equal(qoq.operands.previous.value, 808_000_000);
+    assert.equal(qoq.value, -19.8); // (648 − 808) / 808 = −19,80 %
+  });
+});

@@ -20,7 +20,7 @@ import { classifyCompany, hasAnyFact, TEMPLATE_OVERRIDES } from "@/lib/filings/t
  *     → plantilla por tipo de empresa (templates)
  *     → facts de 10-K/10-Q, uno por período (periods)
  *     → calendario fiscal y períodos (periods)
- *     → 13 métricas por período, reportadas o derivadas (derive)
+ *     → 15 métricas por período, reportadas o derivadas (derive)
  *     → crecimiento de las métricas de monto (growth)
  *     → ventana: solo períodos que terminan desde `windowStart`
  *
