@@ -38,6 +38,8 @@ Los cambios se planifican con OpenSpec (`openspec/`). El contexto del proyecto p
 
 Si una tarea no sale después de dos intentos, o la solución empieza a requerir cambios fuera de lo planeado (configuración global, workarounds, experimentos), frená y proponé opciones antes de seguir. La app no está desplegada: métricas que solo afectan a producción no justifican workarounds.
 
+- No hagas commits ni push salvo que te lo pida explícitamente. Trabajá cada sección de tasks.md completa sin commitear; al terminarla, mostrame un resumen de qué cambió y frená hasta que la revise. Cuando la apruebe, hacé un único commit con toda la sección.
+
 ### Documentación de aprendizaje
 
 Al terminar cada sección de `tasks.md` (por ejemplo, "2. Herramientas de market data"), crear un solo archivo `docs/learnings/<change>/<n>-<tema>.md` que cubra la sección completa, sin separar por subtarea. En español, en primera persona y breve:
