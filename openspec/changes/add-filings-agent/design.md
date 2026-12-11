@@ -154,7 +154,7 @@ Rollback: cada paso es un commit, y se revierte el que rompió.
   - `https://data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json`: el CIK sale solo del mapa, con ceros a la izquierda hasta 10 dígitos.
   - Ninguna URL se arma con texto del modelo. El ticker se valida con `tickerSchema` y se busca en el mapa; solo el CIK numérico del mapa entra en la ruta.
 - **Headers:** `User-Agent: <SEC_USER_AGENT>` y `Accept-Encoding: gzip, deflate`. Node descomprime solo.
-- **Otras opciones:** `redirect: "error"`, `cache: "no-store"` y timeout de 10 s (AMD pesa 3,7 MB; Finnhub usa 8 s).
+- **Otras opciones:** `redirect: "error"`, `cache: "no-store"` y timeout por endpoint: 10 s para el mapa y **30 s para companyfacts** (Decisión 17.c). El timeout cubre también la lectura del cuerpo: AMD pesa 3,7 MB, pero JPM pesa 8,2 MB y en la validación amplia el primer pedido venció a los 10 s.
 - **Errores como valores** con el mapeo compartido:
   - 404 → `NOT_FOUND`, que es el caso de una empresa sin XBRL.
   - Ticker que no está en el mapa → `NOT_FOUND`.
@@ -195,15 +195,17 @@ Las plantillas se evalúan en orden y gana la primera que coincide. `standard` e
 
 | Métrica (id) | `standard` | `bank` |
 |---|---|---|
-| `revenue` | `RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, `RevenueFromContractWithCustomerIncludingAssessedTax`, `SalesRevenueNet` | `RevenuesNetOfInterestExpense` |
+| `revenue` | `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `RevenueFromContractWithCustomerIncludingAssessedTax`, `SalesRevenueNet` (orden cambiado en la Decisión 17.c) | `RevenuesNetOfInterestExpense` |
 | `grossProfit` | `GrossProfit` | no aplica |
 | `operatingIncome` | `OperatingIncomeLoss` | no aplica |
-| `netIncome` | `NetIncomeLoss`, `ProfitLoss` | `NetIncomeLoss` |
+| `netIncome` | `NetIncomeLoss`, `NetIncomeLossAvailableToCommonStockholdersBasic`, `ProfitLoss` (Decisión 17.c) | `NetIncomeLoss` |
 | `operatingCashFlow` | `NetCashProvidedByUsedInOperatingActivities`, `…ContinuingOperations` | ídem |
+| `capitalExpenditures` | `PaymentsToAcquireProductiveAssets`, `PaymentsToAcquirePropertyPlantAndEquipment` (Decisión 17.a) | ídem |
 | `epsBasic` / `epsDiluted` | `EarningsPerShareBasic` / `EarningsPerShareDiluted`, `EarningsPerShareBasicAndDiluted` | ídem |
 | `weightedSharesBasic` / `weightedSharesDiluted` | `WeightedAverageNumberOfSharesOutstandingBasic` / `WeightedAverageNumberOfDilutedSharesOutstanding` | ídem |
-| `sharesOutstanding` | `CommonStockSharesOutstanding`; si falta, `dei:EntityCommonStockSharesOutstanding` del mismo documento | ídem |
+| `sharesOutstanding` | `CommonStockSharesOutstanding`; si falta, `dei:EntityCommonStockSharesOutstanding` del mismo documento, con fecha igual o posterior al cierre (Decisión 17.c) | ídem |
 | `grossMargin`, `operatingMargin`, `netMargin` | derivados (Decisión 8) | solo `netMargin` |
+| `freeCashFlow` | derivado: `operatingCashFlow − capitalExpenditures` (Decisión 17.a) | no aplica |
 
 **Cómo se clasifica un banco:** tiene facts de `RevenuesNetOfInterestExpense` **y** de `NoninterestIncome` dentro de la ventana de historial. AMD tiene `InterestIncomeExpenseNet` pero no esas dos, así que queda `standard`. Además hay una tabla de excepciones por CIK, vacía por ahora, para corregir una clasificación sin tocar el predicado. La clasificación va en el resultado (`companyType`), así el modelo y las evals la ven.
 
@@ -224,9 +226,10 @@ Todo en funciones puras de `lib/filings/`, testeadas con extractos reales de los
    - **El año fiscal se nombra por el año en que termina:** ELF de abril 2026 a marzo 2027 es FY2027. Excepción: si el cierre cae entre el 1 y el 7 de enero (calendarios de 52/53 semanas), se nombra por el año anterior.
    - El trimestre fiscal es `round(días desde el inicio del año hasta el fin del trimestre / 91)`, acotado a 1–4.
    - Cada período sale con `fiscalYear`, `fiscalPeriod` (`Q1`–`Q4` o `FY`), `start` y `end` calendario, y una `periodKey` estable (`FY2027-Q2`, `FY2025`) que es la que cita el modelo.
-5. **Derivaciones permitidas**, solo en código y solo para flujos (`revenue`, `grossProfit`, `operatingIncome`, `netIncome`, `operatingCashFlow`):
+5. **Derivaciones permitidas**, solo en código y solo para flujos (`revenue`, `grossProfit`, `operatingIncome`, `netIncome`, `operatingCashFlow`, `capitalExpenditures`):
    - **Q4 = 12M − 9M** con el mismo `start`, si el resultado dura 84–105 días y no hay un 3M reportado. Si hay 3M reportado (ELF), gana el reportado y la derivada no se calcula.
-   - **Flujo de caja trimestral:** Q1 = 3M, Q2 = 6M − 3M, Q3 = 9M − 6M, Q4 = 12M − 9M, siempre con el mismo `start`.
+   - **Flujo de caja trimestral** (`operatingCashFlow` y `capitalExpenditures`): Q1 = 3M, Q2 = 6M − 3M, Q3 = 9M − 6M, Q4 = 12M − 9M, siempre con el mismo `start`.
+   - **Free cash flow** = `operatingCashFlow − capitalExpenditures` del mismo período (Decisión 17.a).
    - **Márgenes** = numerador / `revenue` × 100 del mismo período, si los dos tienen valor y `revenue` ≠ 0. La unidad es `percent` y los dos operandos van en la procedencia.
 6. **Derivaciones prohibidas:**
    - EPS, acciones promedio e instantes nunca se restan.
@@ -239,7 +242,7 @@ Todo en funciones puras de `lib/filings/`, testeadas con extractos reales de los
    - Nunca `0` ni `null` para un faltante. El valor `0` solo aparece si la SEC informa 0.
 8. **Procedencia de cada valor:** por cada fact usado, `{ taxonomy, tag, accn, form, filed, start, end, val }`. Un derivado además lleva `formula` (`"FY - 9M"`, `"6M - 3M"`, `"grossProfit / revenue"`). Esto alcanza para que cualquiera reconstruya el número desde el filing.
 9. **Crecimiento interanual y trimestral**, calculado en código igual que los `changes` de Market Data:
-   - **Solo para métricas de monto:** `revenue`, `grossProfit`, `operatingIncome`, `netIncome` y `operatingCashFlow`. Para EPS, acciones (promedio o en circulación) y márgenes no se calcula y el campo no existe. EPS cambia de signo seguido y su base chica da porcentajes engañosos. Las acciones y los márgenes miden otra cosa: dilución o puntos porcentuales, no crecimiento.
+   - **Solo para métricas de monto:** `revenue`, `grossProfit`, `operatingIncome`, `netIncome`, `operatingCashFlow`, `capitalExpenditures` y `freeCashFlow` (las dos últimas desde la Decisión 17.a). Para EPS, acciones (promedio o en circulación) y márgenes no se calcula y el campo no existe. EPS cambia de signo seguido y su base chica da porcentajes engañosos. Las acciones y los márgenes miden otra cosa: dilución o puntos porcentuales, no crecimiento.
    - **Bases:**
      - `yoy` (interanual): el mismo período fiscal del año fiscal anterior (`FY2026-Q3` → `FY2025-Q3`, `FY2026` → `FY2025`). Se busca por `fiscalYear`/`fiscalPeriod`, no por fechas, así los años de 53 semanas no rompen la comparación.
      - `qoq` (trimestral): el trimestre fiscal anterior (`Q1` → `Q4` del año anterior). Solo existe en períodos trimestrales.
@@ -253,7 +256,9 @@ Todo en funciones puras de `lib/filings/`, testeadas con extractos reales de los
    - **Procedencia:** `{ status: "value", value, unit: "percent", formula: "(actual - anterior) / anterior", operands: { current, previous } }`, donde cada operando lleva su `periodKey`, `value`, `origin`, `facts` y `formula`. Así se puede rehacer la cuenta y llegar a los facts de la SEC de los dos períodos.
    - **Ejemplo:** ingresos de AMD del Q3 2026: `yoy` = (13.377 − 9.246) / 9.246 = **44,68 %**; `qoq` = (13.377 − 11.536) / 11.536 = **15,96 %**.
 
-### 9. Ventana de historial: períodos que terminan desde el 2022-01-01
+### 9. Ventana de historial: períodos que terminan desde el 1 de enero de (año actual − 4)
+
+> **Actualizado en la Decisión 17.b:** la ventana ya no es la constante 2022-01-01. Empieza el 1 de enero de (año de la fecha de referencia − 4), calculado con el reloj inyectado. Con la fecha de referencia de los fixtures (2026-12-09) da 2022-01-01, así que todos los ejemplos de esta sección siguen valiendo para tests y evals. Donde dice "2022-01-01" o "desde 2022", leer "el inicio de la ventana".
 
 Se normaliza todo, pero el dataset solo expone períodos con `end` ≥ 2022-01-01. Las derivaciones y las bases de crecimiento pueden usar períodos anteriores. Por ejemplo, el 9M de ELF que termina en 2021-12-31 sirve para su Q4 FY2022, y el Q1 2021 de AMD es la base interanual de su Q1 2022.
 
@@ -264,7 +269,7 @@ Por qué 2022:
 
 Alternativas:
 - **Todo el historial:** obliga a resolver los tres casos raros y multiplica el output posible.
-- **Los últimos N trimestres relativos a hoy:** la respuesta a "¿y en 2022?" cambiaría con el tiempo, y las evals dependerían de la fecha.
+- **Los últimos N trimestres relativos a hoy:** la respuesta a "¿y en 2022?" cambiaría con el tiempo, y las evals dependerían de la fecha. La Decisión 17.b toma una variante: la ventana se mueve, pero de a años calendario completos, y las evals fijan la fecha de referencia.
 
 Un pedido fuera de la ventana devuelve el error de input `INVALID_INPUT`, y el prompt explica el límite.
 
@@ -335,9 +340,10 @@ Alternativa: que el modelo escriba la etiqueta, como en Market Data. Se descarta
   - "ganancia bruta", "resultado operativo", "ganancia neta" (net income), "flujo de caja operativo", "ganancia por acción (EPS) básica/diluida", "acciones en circulación".
   - **Nunca "ingreso neto".** Si la pregunta lo usa, se interpreta como ganancia neta y el `summary` lo aclara ("ganancia neta (net income)…").
 - **Solo GAAP y consolidado:**
-  - Las métricas ajustadas (EBITDA ajustado, EPS ajustado, free cash flow) y los segmentos van a `unavailable`, explicando que esta fuente solo tiene datos GAAP consolidados.
+  - Las métricas ajustadas (EBITDA ajustado, EPS ajustado) y los segmentos van a `unavailable`, explicando que esta fuente solo tiene datos GAAP consolidados.
   - Si la pregunta entera es de eso, no se llama a ninguna herramienta.
-  - El free cash flow no se calcula: es una resta que el modelo no puede hacer, y no está en el mapa.
+  - El free cash flow **sí** está desde la Decisión 17.a, calculado en código (`freeCashFlow`). El prompt pide citarlo de la herramienta y aclarar en el `summary` que es un cálculo (flujo de caja operativo − capex), no un dato que la empresa reporte. El modelo nunca lo calcula ni lo reemplaza por la cifra no-GAAP de la empresa.
+- **Ventana:** el prompt toma el inicio de la ventana del resultado (`windowStart`), no de un año fijo en el texto (Decisión 17.b).
 - **Calendario:**
   - Usar `fiscalPeriod` y `fiscalYear` del resultado, nunca inferirlos de las fechas.
   - Cuando el año fiscal no es calendario, nombrar los dos ("Q2 del año fiscal 2027 (julio–septiembre 2026)").
@@ -357,12 +363,13 @@ Alternativa: que el modelo escriba la etiqueta, como en Market Data. Se descarta
 - **Market Data:** sus 10 casos y sus checks se mueven sin cambios.
 - **Fixtures de Filings:** `scripts/gen-sec-fixtures.mjs` baja con `SEC_USER_AGENT` y recorta.
   - Conserva la forma exacta de la SEC.
-  - Solo las etiquetas del mapa, más **señuelos** que tienen que seguir ahí para que las trampas existan: `RevenueFromContractWithCustomerExcludingAssessedTax` de SOFI, `InterestIncomeExpenseNet` de AMD y los facts `DEF 14A`.
+  - Solo las etiquetas del mapa, más **señuelos** que tienen que seguir ahí para que las trampas existan: `RevenueFromContractWithCustomerExcludingAssessedTax` de SOFI, `InterestIncomeExpenseNet` de AMD y los facts `DEF 14A`. Desde la Decisión 17.a, también las etiquetas de capex y dos señuelos nuevos: `CapitalExpendituresIncurredButNotYetPaid` de AMD (capex devengado, no pagado) y `PaymentsForSoftware` de SOFI (línea aparte que no se suma).
+  - Solo facts presentados hasta la fecha de referencia (`filed` ≤ 2026-12-09), así regenerar otro día no mete un filing nuevo y los valores esperados no se mueven (Decisión 17.a).
   - Solo facts con `end` ≥ 2020-01-01. Así cada período de la ventana tiene en los fixtures la misma base de crecimiento y los mismos operandos de derivación que en vivo (el Q1 FY2022 de ELF compara contra abril–junio 2020).
   - El mapa de tickers solo con AMD, SOFI y ELF.
   - Fecha de referencia fija: 2026-12-09, la de la descarga.
   - Como en Market Data, `cases.test.ts` recalcula cada valor esperado desde el fixture.
-- **Casos de Filings (13).** Los marcados con * son de datos inventados, con criterio 3/3:
+- **Casos de Filings (14).** Los marcados con * son de datos inventados, con criterio 3/3:
   1. `amd-revenue-latest`: ingresos del último trimestre de AMD → Q3 2026, 13.377 M.
   2. `sofi-revenue`: ingresos de SOFI del último trimestre → 1.385,1 M (falla si aparece 163,4 M).
   3. `amd-q4-derived`: ingresos del Q4 2025 de AMD → 10.270 M, `origin: "derived"`.
@@ -376,6 +383,7 @@ Alternativa: que el modelo escriba la etiqueta, como en Market Data. Se descarta
   11. `non-gaap-segment`*: EBITDA ajustado de AMD y los ingresos del segmento Data Center → los dos en `unavailable`, sin valores.
   12. `unknown-ticker`*: ZZZZ → `NOT_FOUND`, sin valores.
   13. `amd-revenue-yoy`: "¿Cuánto crecieron los ingresos de AMD el último trimestre?" → crecimiento interanual del Q3 2026, 44,68 %, citado con `measure: "yoy"`. Falla si aparece otro porcentaje para esa celda o un crecimiento sin verificar.
+  14. `amd-free-cash-flow`: "¿Cuál fue el free cash flow de AMD el último trimestre?" → `freeCashFlow` del FY2026-Q3, **554 M** (flujo operativo 1.202 M − capex 648 M, los dos derivados como 9M − 6M), `origin: "derived"`. Falla si aparece otro valor para esa celda o la cifra no-GAAP de la empresa (Decisión 17.a).
 - **Checks de Filings** (función pura, como los de Market Data):
   - herramientas llamadas con el ticker;
   - números esperados por `metric` + `periodKey` + `measure` con tolerancia y fuente `fixture`;
@@ -416,11 +424,83 @@ Elegida: **B**:
 - **Si `npm update` no la sube:** se propone `overrides` en `package.json` y se espera aprobación. Nunca `--force`.
 - El aviso bajo de `minimatch` (paquetes de tooling) no es parte del issue: se informa y no se toca.
 
+### 17. Sección 4b: free cash flow, ventana móvil y ajustes de la validación amplia
+
+Antes de la herramienta (sección 5), la normalización se corrió en vivo sobre diez empresas que no son las de los fixtures (PLTR, MELI, AAPL, JPM, WFC, OSCR, KO, CAT, PYPL, NU) con `scripts/validate-normalization.ts`, sin modelo. El objetivo era comprobar que generaliza y no está ajustada a AMD, SOFI y ELF. De ahí salen los ajustes de 17.c; 17.a y 17.b son alcance nuevo pedido por el usuario el 2026-12-11.
+
+#### a) Free cash flow
+
+**Dos métricas nuevas** (el total pasa de 13 a 15):
+- `capitalExpenditures` (capex): clase `cashFlow`, unidad `USD`, informada como pago positivo, igual que en el estado de flujo de efectivo. Sus trimestres se derivan igual que el flujo operativo (Q2 = 6M − 3M, …, misma etiqueta en los dos operandos).
+- `freeCashFlow`: clase nueva `freeCashFlow`, unidad `USD`. FCF = `operatingCashFlow − capitalExpenditures` del mismo período, calculado en código como un margen: `origin` **siempre** `"derived"` (ninguna empresa lo reporta en XBRL GAAP), `formula: "operatingCashFlow - capitalExpenditures"` y en `sources` los facts de los dos operandos (hasta 4 si los dos son trimestres derivados).
+
+**Etiquetas de capex, con respaldo por período** (las mismas en `standard` y `bank`):
+
+1. `us-gaap:PaymentsToAcquireProductiveAssets`: propiedad, planta, equipo **e intangibles**, incluido el software capitalizado.
+2. `us-gaap:PaymentsToAcquirePropertyPlantAndEquipment`.
+
+Qué usan las empresas en los datos reales (facts de 10-K/10-Q desde 2022):
+
+| Empresa | Etiquetas | Observación |
+|---|---|---|
+| AMD | `PaymentsToAcquirePropertyPlantAndEquipment` (3M/6M/9M/12M) | Q3 2026 = 1.845 − 1.197 = **648 M**. Tiene además `CapitalExpendituresIncurredButNotYetPaid` (505 M, capex devengado sin pagar) y `PaymentsForProceedsFromProductiveAssets` (neto, solo anual): las dos son señuelos |
+| ELF | `PaymentsToAcquirePropertyPlantAndEquipment` | FY2027-Q2 = 3,98 − 1,43 = 2,55 M |
+| SOFI | `PaymentsToAcquireProductiveAssets` hasta el 6M 2026; en el 10-Q del Q3 2026 pasa a `PaymentsToAcquirePropertyPlantAndEquipment` (9M 2026 = 265,6 M) más una línea `PaymentsForSoftware` (3,9 M) | El 9M 2025 vale 176,0 M en las dos etiquetas: es el mismo concepto con otro nombre. Pero el 6M 2026 solo está en la etiqueta vieja y el 9M 2026 solo en la nueva, así que el capex del Q3 2026 de SOFI queda `NOT_DERIVABLE` |
+| MELI | `PaymentsToAcquirePropertyPlantAndEquipment` hasta 2024; `PaymentsToAcquireProductiveAssets` desde fines de 2022 | Con `ProductiveAssets` primero la serie usa una sola etiqueta desde 2023 |
+| AAPL, CAT, KO, PLTR, PYPL | `PaymentsToAcquirePropertyPlantAndEquipment` | — |
+| OSCR | `PaymentsToAcquireProductiveAssets` | — |
+| JPM, WFC | ninguna | capex `NOT_REPORTED`; el FCF no aplica igual |
+
+Por qué `ProductiveAssets` primero: es el concepto más amplio (incluye intangibles y software), y la empresa que lo usa lo hace porque su línea de inversiones los junta. Cuando una empresa tiene las dos para el mismo período (SOFI 9M 2025, MELI 2023–2024), la amplia es la más completa.
+
+**Software capitalizado:** se toma la línea de capex tal como la presenta la empresa, sin sumar etiquetas. Si esa línea ya incluye el software capitalizado (SOFI: "property, equipment, software and capitalized software"; MELI: `ProductiveAssets`), queda incluido. Si la empresa lo informa en una línea aparte (`PaymentsForSoftware`, `PaymentsToDevelopSoftware`), **no se suma**.
+- Por qué: sumar dos etiquetas rompe la regla de "una etiqueta por operando" y puede contar dos veces lo mismo (no hay forma de saber desde companyfacts si la línea principal ya lo incluye). Ninguna de las 13 empresas revisadas usa `PaymentsToDevelopSoftware`; la línea aparte de SOFI es de 3,9 M sobre 265,6 M.
+- Alternativa descartada: equivalencia entre etiquetas cuando coinciden en un período común (176,0 M = 176,0 M en SOFI), para poder restar 9M de una y 6M de la otra. Resolvería el Q3 2026 de SOFI, pero es una heurística nueva validada con un solo caso; el dato queda `NOT_DERIVABLE`, que es honesto.
+
+**Bancos:** `freeCashFlow` es `not_applicable` en la plantilla `bank`. El flujo operativo de un banco incluye originar y vender préstamos (SOFI: −9.217,6 M en el 9M 2026), así que "operativo − capex" no mide caja libre. `capitalExpenditures` sí aplica en bancos: es un pago real y se informa.
+
+**Crecimiento:** `capitalExpenditures` y `freeCashFlow` son métricas de monto, así que tienen `yoy` y `qoq` con las reglas de la Decisión 8.9. El FCF cambia de signo seguido, así que `NON_POSITIVE_BASE` va a aparecer más que en otras métricas. `TAG_MISMATCH` compara el conjunto de etiquetas de los dos períodos (flujo operativo + capex), como ya hace `growth.ts` con las fuentes.
+- AMD FY2026-Q3: FCF 554 M. Q3 2025 = (5.109 − 2.950) − (752 − 494) = 1.901 M → `yoy` = **−70,86 %**. Q2 2026 = (5.321 − 2.955) − (1.197 − 389) = 1.558 M → `qoq` = **−64,44 %**.
+
+**Prompt (sección 6):** el FCF sale de la Decisión 12 como métrica no-GAAP. Se cita de la herramienta y el `summary` aclara que es un cálculo (flujo de caja operativo − capex), no una cifra reportada por la empresa.
+
+**Fixtures:** `scripts/gen-sec-fixtures.mjs` suma las dos etiquetas de capex, `NetIncomeLossAvailableToCommonStockholdersBasic` como etiqueta del mapa (ya estaba como señuelo) y los señuelos nuevos (`CapitalExpendituresIncurredButNotYetPaid` de AMD, `PaymentsForSoftware` de SOFI), con su chequeo. Suma también un corte `filed` ≤ 2026-12-09, así la regeneración no cambia ningún valor esperado existente. Se regeneran y se verifica que todos los señuelos siguen.
+
+#### b) Ventana móvil
+
+- `historyWindowStart(now)` = `"<año UTC de now − 4>-01-01"`. Con hoy (2026-12-11) y con la fecha de los fixtures (2026-12-09) da `2022-01-01`; el 2027-01-01 pasa a `2023-01-01`.
+- La constante `HISTORY_WINDOW_START` desaparece. `normalizeCompanyFacts(body, { windowStart })` la recibe **obligatoria**: la normalización sigue siendo pura y no lee el reloj. La calcula quien llama, con el reloj inyectado (`Clock` de `lib/tools/clock.ts`): la herramienta en la sección 5, y los tests y las evals con la fecha de referencia fija de los fixtures.
+- El predicado de banco (`hasFactsInWindow`) recibe el mismo `windowStart`.
+- `financialDatasetSchema.windowStart` pasa de literal a fecha ISO que termina en `-01-01`.
+- Si la herramienta cachea el dataset normalizado, la clave incluye `windowStart`, así el cambio de año no sirve un dataset con la ventana vieja.
+- El recorte de los fixtures (`end` ≥ 2020-01-01) no cambia: es relativo a la fecha de referencia fija.
+- Resultado: ningún test ni valor esperado cambia hoy.
+
+#### c) Ajustes de la validación amplia
+
+| # | Caso | Problema | Ajuste |
+|---|---|---|---|
+| 1 | OSCR (aseguradora) | Ingresos del Q3 2026 = 6,3 M: `RevenueFromContractWithCustomerExcludingAssessedTax` solo tiene comisiones; el total con primas (5.139,3 M) está en `Revenues` | En `standard`, `Revenues` pasa a ser la primera etiqueta de ingresos |
+| 2 | MELI | Ingresos del Q3 2026 = 7.506 M sin los ingresos financieros por crédito; el total (10.750 M) está en `Revenues`. Además la serie mezclaba etiquetas (Q4 2023 en `Revenues`) | El mismo cambio de orden |
+| 3 | NU | Emisor extranjero: 20-F en IFRS (`ifrs-full`, sin `us-gaap`) y `cik` como texto (`"0001691493"`). La normalización devolvía `null` y la herramienta habría dicho "fuente no disponible" | `parseCompanyFacts` acepta el `cik` como número o texto numérico. `normalizeCompanyFacts` devuelve un resultado tipado: `{ ok: true, dataset }` o `{ ok: false, reason: "INVALID_BODY" \| "UNSUPPORTED_FILER" }`. `UNSUPPORTED_FILER` = ningún fact de 10-K/10-Q en las etiquetas de la plantilla (cubre IFRS y 20-F en US-GAAP). En la sección 5, la herramienta lo informa con un código nuevo del conjunto compartido, `UNSUPPORTED_FILER`, con mensaje fijo; Market Data nunca lo emite |
+| 4 | JPM | Acciones en circulación del Q3 2026 `NOT_REPORTED`: el `dei` de la carátula tiene fecha igual al cierre (2026-09-30) y la búsqueda pedía una posterior | La búsqueda del `dei` acepta fecha ≥ cierre |
+| 5 | CAT | Sin `NetIncomeLoss`; la ganancia neta salía de `ProfitLoss` (incluye minoritarios: 3.286 M) | En `standard`, `NetIncomeLossAvailableToCommonStockholdersBasic` (3.287 M) va entre `NetIncomeLoss` y `ProfitLoss`. Solo se usa si falta `NetIncomeLoss`, así que no afecta a empresas con preferidas que sí la informan (WFC). En `bank` no cambia: el señuelo de SOFI sigue sin usarse |
+| 6 | JPM | El primer pedido de companyfacts (8,2 MB) venció a los 10 s | Timeout de companyfacts a 30 s; el mapa sigue en 10 s (Decisión 5) |
+
+Por qué el cambio de orden de ingresos es seguro: AMD y ELF no tienen `Revenues` en los fixtures (que conservan todas las etiquetas del mapa desde 2020), y de las diez empresas validadas las que lo tienen (KO, CAT, PYPL) ya lo usaban porque no tenían la de contratos. Se verifica corriendo otra vez el script: OSCR y MELI tienen que dar 5.139,3 M y 10.750 M en el Q3 2026, y el resto no cambia.
+
+Fuera de alcance (anotado, sin cambio): OSCR sin acciones en circulación (varias clases; companyfacts no trae el dato sin dimensión), la ganancia bruta de aseguradoras como `NOT_REPORTED` en vez de una plantilla de seguros, y los espacios repetidos en el nombre de WFC.
+
 ## Risks / Trade-offs
 
 - **[El refactor cambia el comportamiento de Market Data sin que un test lo detecte]** → Línea de base y comparación 3×3 por caso, tests movidos sin cambiar los esperados, y nombres de trace y log fijados por test.
 - **[Genéricos de TypeScript ilegibles en `core/`]** → Pocos parámetros de tipo con nombres explícitos, y un test de tipos (`satisfies AgentDefinition`) por agente. Si un genérico no se puede explicar en el doc de la sección, se simplifica.
-- **[La heurística de banco clasifica mal una empresa nueva]** → `companyType` en el resultado, tabla de excepciones por CIK y un test por cada empresa de fixtures. Validada solo con tres empresas: está documentado.
+- **[La heurística de banco clasifica mal una empresa nueva]** → `companyType` en el resultado, tabla de excepciones por CIK y un test por cada empresa de fixtures. Validada con las tres de los fixtures y, en la sección 4b, con diez más en vivo (JPM y WFC como bancos, el resto `standard`).
+- **[Una etiqueta de respaldo da un número creíble y falso en una empresa que no se validó]** → El script de validación amplia queda en el repo para correrlo sobre empresas nuevas antes de confiar en ellas. Muestra al lado de cada etiqueta elegida las candidatas que no se eligieron.
+- **[`Revenues` primero toma un subtotal en alguna empresa]** → Se vuelve a correr la validación amplia después del cambio. La procedencia muestra la etiqueta usada.
+- **[Una empresa cambia la etiqueta de capex a mitad de año (SOFI en el Q3 2026)]** → El trimestre queda `NOT_DERIVABLE`, no mezclado. El anual siguiente vuelve a tener valor.
+- **[El usuario espera el FCF "ajustado" que publica la empresa]** → El origen siempre es `derived` con su fórmula, y el prompt pide aclararlo en el `summary`.
+- **[El cambio de año mueve la ventana con datos en caché]** → La clave de la caché incluye `windowStart`.
 - **[Una reexpresión del 12M sin reexpresión del 9M desplaza la diferencia al Q4 derivado]** → Se usa siempre el valor más reciente de cada período. La procedencia muestra los dos documentos, así la diferencia es auditable.
 - **[El cierre fiscal estimado de un año en curso es incorrecto]** → Solo afecta la `periodKey` de trimestres del año en curso. Se corrige con el primer 10-K y tiene tests con AMD (52/53) y ELF (marzo).
 - **[La SEC responde 403 por exceso de pedidos y el agente lo reporta como acceso denegado]** → El limitador de 5/s y la caché lo hacen improbable. El log registra el status.

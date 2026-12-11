@@ -75,6 +75,10 @@ El agente MUST informar que las métricas ajustadas (no-GAAP) y los datos por se
 - **WHEN** el usuario pide el EBITDA ajustado de AMD y los ingresos de su segmento Data Center
 - **THEN** la respuesta no incluye valores para ninguno de los dos y los lista como no disponibles en esta fuente
 
+#### Scenario: Free cash flow
+- **WHEN** el usuario pide el free cash flow de AMD del último trimestre
+- **THEN** la respuesta cita el valor de la herramienta (calculado en código como flujo de caja operativo − capex), y el resumen aclara que es un cálculo y no una cifra reportada por la empresa
+
 ### Requirement: Terminología sin ambigüedad
 En español, el agente MUST usar "ingresos" para revenue (en bancos, ingresos netos de intereses) y "ganancia neta" para net income, y MUST NOT usar "ingreso neto" en sus respuestas. Si la pregunta usa "ingreso neto", el agente MUST devolver la ganancia neta y aclarar en el resumen qué métrica está informando.
 

@@ -84,22 +84,63 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
 - [x] 4.6 Crear `normalize.ts` (dataset completo por empresa, ventana desde 2022-01-01, tres estados sin ceros de relleno) y `schemas.ts` (métricas, estados, procedencia); verificar con un test por empresa que reproduce la tabla de ingresos validada de la exploración (los 4 trimestres de cada una) y que ningún período del dataset termina antes de 2022-01-01
 - [x] 4.7 Escribir `docs/learnings/add-filings-agent/4-normalizacion.md` (deduplicación, calendario fiscal con los ejemplos de ELF y AMD, plantillas por tipo, qué se deriva y qué no y por qué, crecimiento y cuándo no se calcula, tres estados); verificar el link en el README
 
+## 4b. Validación amplia, free cash flow y ventana móvil (`filings-data`, Decisión 17)
+
+Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, tsc, `npm test` y un commit propio. Ningún valor esperado de las secciones 3 y 4 cambia, salvo el número de métricas (13 → 15).
+
+- [x] 4b.1 Crear `scripts/validate-normalization.ts` (fuente en vivo con el limitador, sin modelo ni fixtures; por empresa: tipo, etiquetas por métrica, no disponibles del último Q y FY con motivo, ingresos y ganancia neta, y etiquetas candidatas no elegidas); verificar corriéndolo sobre PLTR, MELI, AAPL, JPM, WFC, OSCR, KO, CAT, PYPL y NU, con la tabla y los casos sospechosos revisados por el usuario el 2026-12-11
+- [ ] 4b.2 Timeout por endpoint en `source/sec.ts`: 10 s para el mapa y 30 s para companyfacts, también para la espera del limitador; verificar con tests que inyectan la fábrica de la señal de timeout (o `fetch`) que cada endpoint usa su tope, y que el log sigue sin URL ni User-Agent
+- [ ] 4b.3 Ventana móvil (Decisión 17.b): `historyWindowStart(now)`, `windowStart` obligatorio en `normalizeCompanyFacts` y en el predicado de banco, `windowStart` del esquema como fecha `-01-01`, sin la constante `HISTORY_WINDOW_START`; los tests usan la fecha de referencia de los fixtures (2026-12-09); verificar con tests:
+  - 2026-12-09 → 2022-01-01; 2026-12-31 → 2022-01-01; 2027-01-01 → 2023-01-01;
+  - con 2027-03-01 ningún período de AMD termina antes de 2023-01-01 y el FY2022 queda en `periodsBeforeWindow`;
+  - los tests de las secciones 3 y 4 pasan sin cambiar valores esperados;
+  - `grep` no encuentra `HISTORY_WINDOW_START` ni `"2022-01-01"` fuera de tests y fixtures
+- [ ] 4b.4 Etiquetas de ingresos, ganancia neta y acciones (Decisión 17.c, puntos 1, 2, 4 y 5): `Revenues` primero en `standard`, `NetIncomeLossAvailableToCommonStockholdersBasic` entre `NetIncomeLoss` y `ProfitLoss` en `standard`, y `dei` con fecha ≥ cierre; verificar con tests:
+  - extracto con `Revenues` y la etiqueta de contratos en el mismo período (forma de OSCR) → ingresos = `Revenues`;
+  - extracto sin `NetIncomeLoss` con las otras dos (forma de CAT) → la atribuible a accionistas comunes;
+  - extracto con `dei` del mismo día que el cierre (forma de JPM) → acciones reportadas;
+  - AMD, ELF y SOFI sin cambios en ingresos, ganancia neta ni acciones;
+  - volver a correr `scripts/validate-normalization.ts`: OSCR 5.139,3 M y MELI 10.750 M en el Q3 2026, CAT 3.287 M de ganancia neta, JPM con acciones en circulación en el Q3 2026, y el resto de la tabla del paso 4b.1 igual
+- [ ] 4b.5 Emisores no cubiertos (Decisión 17.c, punto 3): `cik` como número o texto numérico en `parseCompanyFacts`, y `normalizeCompanyFacts` con resultado tipado (`INVALID_BODY` o `UNSUPPORTED_FILER`); verificar con tests:
+  - un cuerpo con forma de NU (`cik` en texto, solo `ifrs-full`, formularios 20-F) → `UNSUPPORTED_FILER`;
+  - un cuerpo con `us-gaap` pero solo 20-F → `UNSUPPORTED_FILER`;
+  - un cuerpo mal formado → `INVALID_BODY`;
+  - AMD, ELF y SOFI → `ok: true` sin cambios;
+  - el script muestra NU como emisor no cubierto
+- [ ] 4b.6 Fixtures (Decisión 17.a): sumar a `scripts/gen-sec-fixtures.mjs` las etiquetas de capex y `NetIncomeLossAvailableToCommonStockholdersBasic` como etiqueta del mapa, los señuelos `CapitalExpendituresIncurredButNotYetPaid` (AMD) y `PaymentsForSoftware` (SOFI) con su chequeo, y el corte `filed` ≤ 2026-12-09; regenerar; verificar:
+  - el script informa `ok` en todos los señuelos, viejos y nuevos;
+  - el test de fixtures comprueba los señuelos nuevos y el cambio de etiqueta de capex de SOFI (6M 2026 en `PaymentsToAcquireProductiveAssets`, 9M 2026 en `PaymentsToAcquirePropertyPlantAndEquipment`);
+  - ningún fact de los fixtures tiene `filed` posterior a 2026-12-09;
+  - `npm test` pasa sin cambiar valores esperados
+- [ ] 4b.7 Capex y free cash flow (Decisión 17.a): `capitalExpenditures` (`cashFlow`) y `freeCashFlow` (clase nueva, siempre derivado, `not_applicable` en `bank`) en `schemas.ts`, `templates.ts`, `derive.ts` y `growth.ts`; verificar con tests sobre los fixtures:
+  - AMD FY2026-Q3: capex 648.000.000 (9M − 6M) y FCF 554.000.000 con `origin: "derived"`, la fórmula y 4 facts en la procedencia;
+  - AMD FY2026-Q1: FCF con los dos operandos de 3M reportados, igual con `origin: "derived"`;
+  - AMD FY2026-Q3: FCF `yoy` −70,86 % (base 1.901.000.000) y `qoq` −64,44 % (base 1.558.000.000);
+  - ELF FY2027-Q2: capex 2.550.000 (3.981.000 − 1.431.000);
+  - SOFI: FCF `not_applicable` con crecimiento `not_applicable`; capex del Q3 2026 `NOT_DERIVABLE`; capex del Q2 2026 = 96.573.000 derivado (164.124.000 − 67.551.000);
+  - ningún período de AMD usa `CapitalExpendituresIncurredButNotYetPaid`, y ninguno de SOFI suma `PaymentsForSoftware`;
+  - un FCF con capex no disponible = `unavailable` con `NOT_DERIVABLE`
+- [ ] 4b.8 Validación final: correr `scripts/validate-normalization.ts` sobre las 13 empresas (las 10 más AMD, SOFI y ELF), sumando capex y FCF del último Q y FY al reporte, y revisar que no aparezca un caso sospechoso nuevo; `npm run lint`, `npx tsc --noEmit` y `npm test` sin errores
+- [ ] 4b.9 Sumar a `docs/learnings/add-filings-agent/4-normalizacion.md` una sección nueva de la 4b (validación amplia y lo que encontró, free cash flow y software capitalizado, ventana móvil, ajustes y por qué); verificar que el link del README sigue y que no hay valores de variables de entorno
+
 ## 5. Herramienta `getFinancials` (`filings-data`)
 
-- [ ] 5.1 Implementar `createFilingsTools(source)` con `getFinancials` (input `.strict()`: ticker, 1–8 métricas, `periodType`, `fiscalYear` nullable, `limit`; `execute` que nunca lanza; resultado acotado con `company`, `periods` (con `values` y `growth`) y `provenance`) y sus esquemas de input exportados para el redactor de UI; verificar con tests sobre la fuente de fixtures:
+- [ ] 5.1 Implementar `createFilingsTools(source, clock)` con `getFinancials` (la ventana sale de `historyWindowStart(clock())` y entra en la clave de la caché; `UNSUPPORTED_FILER` de la normalización se informa con el código nuevo `UNSUPPORTED_FILER` del conjunto compartido, con mensaje fijo, Decisión 17) (input `.strict()`: ticker, 1–8 métricas, `periodType`, `fiscalYear` nullable, `limit`; `execute` que nunca lanza; resultado acotado con `company`, `periods` (con `values` y `growth`) y `provenance`) y sus esquemas de input exportados para el redactor de UI; verificar con tests sobre la fuente de fixtures:
   - 4 trimestres de AMD traen solo las métricas pedidas;
   - con `limit: 1`, el último trimestre de AMD trae `growth.revenue.yoy` y `qoq` aunque sus bases no estén entre los períodos devueltos;
   - un pedido de EPS no trae `growth`;
   - trimestres de ELF con `fiscalYear: 2022`: trae solo `FY2022-Q4` y `outsideWindow` con `FY2022-Q1`, `FY2022-Q2` y `FY2022-Q3` (Decisión 9); trimestres de ELF con `fiscalYear: 2023`: sin `outsideWindow`; `fiscalYear: 2021` de AMD: `INVALID_INPUT`;
   - `fiscalYear: 2019` da `INVALID_INPUT` sin consultar la fuente;
   - `ticker: "../AMD"` da `INVALID_TICKER`;
-  - un cuerpo de la fuente mal formado da `UPSTREAM_UNAVAILABLE`
+  - un cuerpo de la fuente mal formado da `UPSTREAM_UNAVAILABLE`;
+  - un cuerpo con forma de NU da `UNSUPPORTED_FILER`;
+  - con el reloj en 2027-03-01, `fiscalYear: 2022` de AMD da `INVALID_INPUT` y la caché no reusa el dataset de la ventana anterior
 - [ ] 5.2 Verificar el desacople y el tamaño: un test importa `lib/filings/tools.ts` sin importar nada de `lib/agents/` ni de `lib/market-data/`, y otro comprueba que un pedido de 8 trimestres × 8 métricas serializado ocupa menos que un tope fijado en el test, sin claves del JSON crudo de la SEC
 - [ ] 5.3 Escribir `docs/learnings/add-filings-agent/5-herramienta-getfinancials.md` (por qué una herramienta genérica, forma del resultado con `growth`, cómo se acota); verificar el link en el README
 
 ## 6. Agente de Filings (`filings-agent`)
 
-- [ ] 6.1 Crear `lib/agents/filings/config.ts`, `prompt.ts` (terminología, solo GAAP, calendario fiscal, sin cálculos, crecimiento desde `growth` con interanual por defecto, períodos de `outsideWindow` explicados como fuera del historial, errores; fecha de referencia) y `output-schema.ts` (salida del modelo con `toolCallId`, `ticker`, `metric`, `periodKey`, `measure` y `value`; respuesta final con etiqueta, unidad, período, origen y fuente puestos por el servidor); verificar con tests:
+- [ ] 6.1 Crear `lib/agents/filings/config.ts`, `prompt.ts` (terminología, solo GAAP, calendario fiscal, sin cálculos, crecimiento desde `growth` con interanual por defecto, períodos de `outsideWindow` explicados como fuera del historial, errores; free cash flow citado de la herramienta y aclarado como cálculo, no como dato reportado; inicio de la ventana tomado del resultado; fecha de referencia) y `output-schema.ts` (salida del modelo con `toolCallId`, `ticker`, `metric`, `periodKey`, `measure` y `value`; respuesta final con etiqueta, unidad, período, origen y fuente puestos por el servidor); verificar con tests:
   - el esquema rechaza campos extra y un `measure` fuera de `value`, `yoy` y `qoq`;
   - el prompt no contiene "ingreso neto" salvo en la regla que lo prohíbe
 - [ ] 6.2 Implementar `verify-sources.ts` de Filings sobre `verifyCitations`:
@@ -123,7 +164,7 @@ Cada sección termina con `npm run lint`, `npx tsc --noEmit` y `npm test` sin er
 
 ## 8. Evals de Filings (`agent-evals`)
 
-- [ ] 8.1 Crear los 13 casos de Filings (Decisión 13) con fecha de referencia 2026-12-09 y valores esperados con referencia al fixture, y su `cases.test.ts`, que recalcula cada valor desde el JSON; verificar con `npm test`
+- [ ] 8.1 Crear los 14 casos de Filings (Decisión 13, con `amd-free-cash-flow` de la Decisión 17.a) con fecha de referencia 2026-12-09 y valores esperados con referencia al fixture, y su `cases.test.ts`, que recalcula cada valor desde el JSON; verificar con `npm test`
 - [ ] 8.2 Crear los checks de Filings (herramientas con ticker, números por métrica, `periodKey` y `measure` con tolerancia y fuente `fixture`, origen esperado, ítems en `unavailable`, sin "no verificado", cada valor igual a su celda) con tests de función pura; verificar con `npm test`, incluidos un test de que una respuesta con 163.396.000 para SOFI falla el caso `sofi-revenue` y otro de que un `yoy` distinto de 44,68 % falla `amd-revenue-yoy`
 - [ ] 8.3 Correr 3 veces `npm run eval -- filings`; ajustar prompt o descripciones del esquema solo ante fallas, sin tocar los checks para que pasen; verificar el criterio de aceptación (3/3 en `amd-q4-eps`, `sofi-gross-margin`, `non-gaap-segment` y `unknown-ticker`; ≥2/3 en el resto) y revisar a mano que el resumen de `sofi-net-income-term` aclara la métrica en las 3 corridas
 - [ ] 8.4 Escribir `docs/learnings/add-filings-agent/8-evals-filings.md` (casos y la trampa que cubre cada uno, resultados de las 3 corridas, ajustes); verificar el link en el README

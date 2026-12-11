@@ -75,6 +75,7 @@ El conjunto de evaluación del agente de Filings MUST derivarse de fixtures de c
   - una métrica que no aplica a un banco;
   - el término "ingreso neto";
   - métricas ajustadas o por segmento;
+  - un free cash flow calculado con operandos derivados;
   - un ticker inexistente;
   - un crecimiento interanual
 
@@ -93,6 +94,10 @@ El conjunto de evaluación del agente de Filings MUST derivarse de fixtures de c
 #### Scenario: Crecimiento interanual
 - **WHEN** se evalúa "¿Cuánto crecieron los ingresos de AMD el último trimestre?"
 - **THEN** pasa solo si la respuesta trae verificado el crecimiento interanual de los ingresos del Q3 2026 (44,68 %, recalculado desde el fixture) y ningún otro porcentaje para esa celda
+
+#### Scenario: Free cash flow
+- **WHEN** se evalúa "¿Cuál fue el free cash flow de AMD el último trimestre?"
+- **THEN** pasa solo si la respuesta trae verificado el free cash flow del Q3 2026 (554.000.000 USD, flujo operativo 1.202.000.000 − capex 648.000.000, recalculado desde el fixture) con origen derivado, y ningún otro valor para esa celda
 
 ### Requirement: Fixtures que conservan las trampas
 Los fixtures de companyfacts MUST conservar la forma exacta de la SEC y, además de las etiquetas que usa el agente, los datos que reproducen las trampas conocidas: la etiqueta de ingresos por contratos de SOFI, los datos de formularios que no son 10-K ni 10-Q y los períodos repetidos como comparativos. Un test MUST fallar si un fixture regenerado deja de contenerlos.
