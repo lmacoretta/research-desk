@@ -15,6 +15,23 @@ Convertí el JSON crudo de companyfacts en un dataset por empresa, con métricas
 
 Los tests corren sobre los fixtures reales de la sección 3, con sus señuelos.
 
+### El flujo en palabras simples
+
+Revisa el JSON → decide si es banco → limpia los repetidos → arma las filas → llena las celdas → agrega el crecimiento → recorta desde 2022.
+
+| Paso | En palabras simples | Archivo |
+|---|---|---|
+| `parseCompanyFacts` | Revisa que el JSON de la SEC tenga la forma correcta | `company-facts.ts` |
+| `classifyCompany` | Decide si la empresa es banco o estándar | `templates.ts` |
+| `buildFactIndex` + `readFacts` | Lee todos los tags de la plantilla, tira los repetidos y se queda con uno por período, el más nuevo (solo de 10-K y 10-Q). Arma el "archivador" | `templates.ts` y `periods.ts` |
+| `buildFiscalCalendar` | Averigua cuándo empieza y termina cada año fiscal de la empresa (usando los datos anuales) | `periods.ts` |
+| `buildPeriodSlots` | Arma las filas de la planilla: cada trimestre y cada año, incluso los anteriores a 2022 | `periods.ts` |
+| `resolvePeriodValues` | Llena las celdas: las 13 métricas de cada fila, copiadas o calculadas (FY − 9M, 6M − 3M, márgenes) | `derive.ts` |
+| `computeGrowth` | Agrega el crecimiento de las 5 métricas de monto | `growth.ts` |
+| ventana | Se queda con las filas desde 2022; las anteriores quedan solo con nombre y fechas | `normalize.ts` |
+
+La planilla: `periods.ts` arma las filas (los períodos), `schemas.ts` define las columnas (las 13 métricas), `derive.ts` llena cada celda (la copia si la empresa la publicó, la calcula si hace falta, o la deja vacía explicando por qué) y `growth.ts` agrega el crecimiento.
+
 ### El flujo de punta a punta
 
 ```
