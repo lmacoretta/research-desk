@@ -11,12 +11,12 @@ import {
 } from "@/lib/filings/derive";
 import { metricStateSchema, type MetricId, type MetricState, type MetricValue } from "@/lib/filings/schemas";
 import { classifyCompany } from "@/lib/filings/templates";
-import { loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
+import { FIXTURE_WINDOW_START, loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
 
 function contextOf(ticker: FixtureTicker): CompanyContext {
   const facts = parseCompanyFacts(loadFixtureBody(ticker));
   assert.ok(facts);
-  const context = buildCompanyContext(facts, classifyCompany(facts));
+  const context = buildCompanyContext(facts, classifyCompany(facts, FIXTURE_WINDOW_START));
   assert.ok(context);
   return context;
 }
@@ -101,7 +101,7 @@ describe("Q4 de los flujos del estado de resultados", () => {
       },
     });
     assert.ok(facts);
-    const context = buildCompanyContext(facts, classifyCompany(facts));
+    const context = buildCompanyContext(facts, classifyCompany(facts, FIXTURE_WINDOW_START));
     assert.ok(context);
     const q4 = context.slots.find((slot) => slot.periodKey === "FY2025-Q4");
     assert.ok(q4);
@@ -157,7 +157,7 @@ describe("flujo de caja operativo trimestral", () => {
       },
     });
     assert.ok(facts);
-    const context = buildCompanyContext(facts, classifyCompany(facts));
+    const context = buildCompanyContext(facts, classifyCompany(facts, FIXTURE_WINDOW_START));
     assert.ok(context);
     const q2 = context.slots.find((slot) => slot.periodKey === "FY2026-Q2");
     assert.ok(q2, "el trimestre existe por los acumulados");
@@ -215,7 +215,7 @@ describe("acciones en circulación", () => {
       },
     });
     assert.ok(facts);
-    const context = buildCompanyContext(facts, classifyCompany(facts));
+    const context = buildCompanyContext(facts, classifyCompany(facts, FIXTURE_WINDOW_START));
     assert.ok(context);
     const fy = context.slots.find((slot) => slot.periodKey === "FY2025");
     assert.ok(fy);

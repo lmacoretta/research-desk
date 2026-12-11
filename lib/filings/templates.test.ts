@@ -11,7 +11,7 @@ import {
   STANDARD_TEMPLATE,
   TEMPLATE_OVERRIDES,
 } from "@/lib/filings/templates";
-import { loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
+import { FIXTURE_WINDOW_START, loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
 
 function fixtureFacts(ticker: FixtureTicker): CompanyFacts {
   const facts = parseCompanyFacts(loadFixtureBody(ticker));
@@ -23,17 +23,17 @@ const SOFI_Q3_2026 = { start: "2026-07-01", end: "2026-09-30" };
 
 describe("classifyCompany", () => {
   it("SOFI es un banco", () => {
-    assert.equal(classifyCompany(fixtureFacts("SOFI")).companyType, "bank");
+    assert.equal(classifyCompany(fixtureFacts("SOFI"), FIXTURE_WINDOW_START).companyType, "bank");
   });
 
   it("AMD es estándar aunque tenga el señuelo InterestIncomeExpenseNet", () => {
     const amd = fixtureFacts("AMD");
     assert.ok(amd.concepts["us-gaap"]?.InterestIncomeExpenseNet, "el señuelo sigue en el fixture");
-    assert.equal(classifyCompany(amd).companyType, "standard");
+    assert.equal(classifyCompany(amd, FIXTURE_WINDOW_START).companyType, "standard");
   });
 
   it("ELF es estándar", () => {
-    assert.equal(classifyCompany(fixtureFacts("ELF")).companyType, "standard");
+    assert.equal(classifyCompany(fixtureFacts("ELF"), FIXTURE_WINDOW_START).companyType, "standard");
   });
 
   it("las dos etiquetas de banco tienen que estar dentro de la ventana", () => {
@@ -46,7 +46,7 @@ describe("classifyCompany", () => {
       facts: { "us-gaap": { RevenuesNetOfInterestExpense: usd("2020-12-31"), NoninterestIncome: usd("2020-12-31") } },
     });
     assert.ok(old);
-    assert.equal(classifyCompany(old).companyType, "standard");
+    assert.equal(classifyCompany(old, FIXTURE_WINDOW_START).companyType, "standard");
 
     const onlyOne = parseCompanyFacts({
       cik: 2,
@@ -54,13 +54,27 @@ describe("classifyCompany", () => {
       facts: { "us-gaap": { RevenuesNetOfInterestExpense: usd("2025-12-31") } },
     });
     assert.ok(onlyOne);
-    assert.equal(classifyCompany(onlyOne).companyType, "standard");
+    assert.equal(classifyCompany(onlyOne, FIXTURE_WINDOW_START).companyType, "standard");
+  });
+
+  it("la ventana que decide si es banco es la que se le pasa", () => {
+    const usd = (end: string) => ({
+      units: { USD: [{ start: "2021-01-01", end, val: 1, accn: "a", form: "10-K", filed: "2022-02-01" }] },
+    });
+    const bank2021 = parseCompanyFacts({
+      cik: 3,
+      entityName: "Bank 2021",
+      facts: { "us-gaap": { RevenuesNetOfInterestExpense: usd("2021-12-31"), NoninterestIncome: usd("2021-12-31") } },
+    });
+    assert.ok(bank2021);
+    assert.equal(classifyCompany(bank2021, "2021-01-01").companyType, "bank");
+    assert.equal(classifyCompany(bank2021, "2022-01-01").companyType, "standard");
   });
 
   it("la tabla de excepciones por CIK está vacía y, si tiene una entrada, gana sobre el predicado", () => {
     assert.equal(TEMPLATE_OVERRIDES.size, 0);
     const overrides = new Map([[2488, "bank" as const]]);
-    assert.equal(classifyCompany(fixtureFacts("AMD"), overrides).companyType, "bank");
+    assert.equal(classifyCompany(fixtureFacts("AMD"), FIXTURE_WINDOW_START, overrides).companyType, "bank");
   });
 });
 
@@ -81,7 +95,7 @@ describe("plantillas", () => {
 describe("selectTag: etiqueta por período", () => {
   it("SOFI Q3 2026: ingresos = RevenuesNetOfInterestExpense, 1.385.099.000", () => {
     const sofi = fixtureFacts("SOFI");
-    const template = classifyCompany(sofi);
+    const template = classifyCompany(sofi, FIXTURE_WINDOW_START);
     const index = buildFactIndex(sofi, template);
     assert.ok(index);
     const revenue = template.metrics.revenue;
@@ -104,7 +118,7 @@ describe("selectTag: etiqueta por período", () => {
 
   it("AMD usa la etiqueta de ingresos por contratos con clientes", () => {
     const amd = fixtureFacts("AMD");
-    const template = classifyCompany(amd);
+    const template = classifyCompany(amd, FIXTURE_WINDOW_START);
     const index = buildFactIndex(amd, template);
     assert.ok(index);
     const selected = selectTag(index, STANDARD_TEMPLATE.metrics.revenue, "USD", [

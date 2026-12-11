@@ -90,7 +90,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
 
 - [x] 4b.1 Crear `scripts/validate-normalization.ts` (fuente en vivo con el limitador, sin modelo ni fixtures; por empresa: tipo, etiquetas por métrica, no disponibles del último Q y FY con motivo, ingresos y ganancia neta, y etiquetas candidatas no elegidas); verificar corriéndolo sobre PLTR, MELI, AAPL, JPM, WFC, OSCR, KO, CAT, PYPL y NU, con la tabla y los casos sospechosos revisados por el usuario el 2026-12-11
 - [x] 4b.2 Timeout por endpoint en `source/sec.ts`: 10 s para el mapa y 30 s para companyfacts, también para la espera del limitador; verificar con tests que inyectan la fábrica de la señal de timeout (o `fetch`) que cada endpoint usa su tope, y que el log sigue sin URL ni User-Agent
-- [ ] 4b.3 Ventana móvil (Decisión 17.b): `historyWindowStart(now)`, `windowStart` obligatorio en `normalizeCompanyFacts` y en el predicado de banco, `windowStart` del esquema como fecha `-01-01`, sin la constante `HISTORY_WINDOW_START`; los tests usan la fecha de referencia de los fixtures (2026-12-09); verificar con tests:
+- [x] 4b.3 Ventana móvil (Decisión 17.b): `historyWindowStart(now)`, `windowStart` obligatorio en `normalizeCompanyFacts` y en el predicado de banco, `windowStart` del esquema como fecha `-01-01`, sin la constante `HISTORY_WINDOW_START`; los tests usan la fecha de referencia de los fixtures (2026-12-09); verificar con tests:
   - 2026-12-09 → 2022-01-01; 2026-12-31 → 2022-01-01; 2027-01-01 → 2023-01-01;
   - con 2027-03-01 ningún período de AMD termina antes de 2023-01-01 y el FY2022 queda en `periodsBeforeWindow`;
   - los tests de las secciones 3 y 4 pasan sin cambiar valores esperados;

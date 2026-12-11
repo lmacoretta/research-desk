@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { describeFiscalYearEnd, normalizeCompanyFacts } from "@/lib/filings/normalize";
-import { financialDatasetSchema, type FinancialDataset, type NormalizedPeriod } from "@/lib/filings/schemas";
-import { loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
+import {
+  financialDatasetSchema,
+  historyWindowStart,
+  type FinancialDataset,
+  type NormalizedPeriod,
+} from "@/lib/filings/schemas";
+import { FIXTURE_WINDOW_START, loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
 
 function datasetOf(ticker: FixtureTicker): FinancialDataset {
-  const dataset = normalizeCompanyFacts(loadFixtureBody(ticker));
+  const dataset = normalizeCompanyFacts(loadFixtureBody(ticker), { windowStart: FIXTURE_WINDOW_START });
   assert.ok(dataset, `${ticker} should normalize`);
   return dataset;
 }
@@ -151,10 +156,32 @@ describe("forma del dataset", () => {
   });
 });
 
+describe("ventana móvil", () => {
+  it("con la fecha de los fixtures la ventana empieza el 2022-01-01", () => {
+    assert.equal(FIXTURE_WINDOW_START, "2022-01-01");
+  });
+
+  it("con otra ventana, el dataset se recorta en ella", () => {
+    const dataset = normalizeCompanyFacts(loadFixtureBody("AMD"), { windowStart: historyWindowStart(new Date("2027-03-01T12:00:00Z")) });
+    assert.ok(dataset);
+    assert.equal(dataset.windowStart, "2023-01-01");
+    assert.ok(financialDatasetSchema.safeParse(dataset).success);
+    for (const period of dataset.periods) assert.ok(period.end >= "2023-01-01", period.periodKey);
+    const before = dataset.periodsBeforeWindow.map((period) => period.periodKey);
+    assert.ok(before.includes("FY2022"));
+    assert.ok(before.includes("FY2022-Q4"));
+    // Los valores de un período que sigue en la ventana no cambian.
+    assert.deepEqual(
+      dataset.periods.find((period) => period.periodKey === "FY2026-Q3"),
+      periodOf("AMD", "FY2026-Q3"),
+    );
+  });
+});
+
 describe("cuerpos inválidos", () => {
   it("un cuerpo sin la forma de companyfacts da null", () => {
-    assert.equal(normalizeCompanyFacts({ error: "nope" }), null);
-    assert.equal(normalizeCompanyFacts(null), null);
+    assert.equal(normalizeCompanyFacts({ error: "nope" }, { windowStart: FIXTURE_WINDOW_START }), null);
+    assert.equal(normalizeCompanyFacts(null, { windowStart: FIXTURE_WINDOW_START }), null);
   });
 
   it("una etiqueta usada y mal formada da null", () => {
@@ -163,13 +190,13 @@ describe("cuerpos inválidos", () => {
         cik: 1,
         entityName: "Broken",
         facts: { "us-gaap": { NetIncomeLoss: { units: { USD: [{ end: "2026-01-01", val: "x" }] } } } },
-      }),
+      }, { windowStart: FIXTURE_WINDOW_START }),
       null,
     );
   });
 
   it("una empresa sin facts usables da un dataset vacío, no un error", () => {
-    const dataset = normalizeCompanyFacts({ cik: 1, entityName: "Empty", facts: {} });
+    const dataset = normalizeCompanyFacts({ cik: 1, entityName: "Empty", facts: {} }, { windowStart: FIXTURE_WINDOW_START });
     assert.ok(dataset);
     assert.deepEqual(dataset.periods, []);
     assert.equal(dataset.fiscalYearEnd, null);

@@ -7,6 +7,7 @@ import { parseCompanyFacts } from "@/lib/filings/company-facts";
 import { normalizeCompanyFacts } from "@/lib/filings/normalize";
 import { selectFilingFacts } from "@/lib/filings/periods";
 import {
+  historyWindowStart,
   METRIC_IDS,
   type FinancialDataset,
   type MetricId,
@@ -175,7 +176,7 @@ async function main() {
       writeFileSync(path.join(dump, `${raw}.json`), JSON.stringify(response.data));
     }
 
-    const dataset = normalizeCompanyFacts(response.data);
+    const dataset = normalizeCompanyFacts(response.data, { windowStart: historyWindowStart(new Date()) });
     if (dataset === null) {
       console.log("  normalización: null (cuerpo inválido)");
       continue;

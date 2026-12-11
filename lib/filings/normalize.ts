@@ -5,7 +5,6 @@ import { buildCompanyContext, resolveAllPeriods, type PeriodValues } from "@/lib
 import { computeGrowth } from "@/lib/filings/growth";
 import { addDays, durationDays, type FiscalYear, type PeriodSlot } from "@/lib/filings/periods";
 import {
-  HISTORY_WINDOW_START,
   type CompanyType,
   type FinancialDataset,
   type PeriodInfo,
@@ -23,7 +22,7 @@ import { classifyCompany, TEMPLATE_OVERRIDES } from "@/lib/filings/templates";
  *     → calendario fiscal y períodos (periods)
  *     → 13 métricas por período, reportadas o derivadas (derive)
  *     → crecimiento de las métricas de monto (growth)
- *     → ventana: solo períodos que terminan desde 2022-01-01
+ *     → ventana: solo períodos que terminan desde `windowStart`
  *
  * - Se normaliza **todo** el historial del JSON, porque las derivaciones y las
  *   bases de crecimiento pueden usar períodos anteriores a la ventana (el 9M de
@@ -33,12 +32,16 @@ import { classifyCompany, TEMPLATE_OVERRIDES } from "@/lib/filings/templates";
  *   `periodsBeforeWindow`, para que la herramienta pueda decir "fuera del
  *   historial" en vez de "faltan datos".
  * - Función pura y sin red: la misma para la fuente en vivo y los fixtures.
+ *   Tampoco lee el reloj: el inicio de la ventana (`historyWindowStart`) lo
+ *   calcula quien llama con el reloj inyectado (Decisión 17.b).
  * - `null` si el cuerpo no tiene la forma de companyfacts o si una etiqueta
  *   usada está mal formada; la herramienta lo informa como fuente no
  *   disponible.
  */
 
 export type NormalizeOptions = {
+  /** Inicio de la ventana de historial, `YYYY-01-01` (`historyWindowStart`). */
+  windowStart: string;
   /** Excepciones de clasificación por CIK (por defecto, la tabla del código). */
   overrides?: ReadonlyMap<number, CompanyType>;
 };
@@ -87,11 +90,12 @@ function periodInfo(slot: PeriodSlot): PeriodInfo {
   };
 }
 
-export function normalizeCompanyFacts(body: unknown, options: NormalizeOptions = {}): FinancialDataset | null {
+export function normalizeCompanyFacts(body: unknown, options: NormalizeOptions): FinancialDataset | null {
+  const { windowStart } = options;
   const facts = parseCompanyFacts(body);
   if (facts === null) return null;
 
-  const template = classifyCompany(facts, options.overrides ?? TEMPLATE_OVERRIDES);
+  const template = classifyCompany(facts, windowStart, options.overrides ?? TEMPLATE_OVERRIDES);
   const context = buildCompanyContext(facts, template);
   if (context === null) return null;
 
@@ -100,15 +104,15 @@ export function normalizeCompanyFacts(body: unknown, options: NormalizeOptions =
 
   // `all` va del más viejo al más nuevo; el dataset, al revés.
   const newestFirst = [...all].reverse();
-  const inWindow = newestFirst.filter((period) => period.slot.end >= HISTORY_WINDOW_START);
-  const beforeWindow = newestFirst.filter((period) => period.slot.end < HISTORY_WINDOW_START);
+  const inWindow = newestFirst.filter((period) => period.slot.end >= windowStart);
+  const beforeWindow = newestFirst.filter((period) => period.slot.end < windowStart);
 
   return {
     cik: facts.cik,
     entityName: facts.entityName,
     companyType: template.companyType,
     fiscalYearEnd: describeFiscalYearEnd(context.calendar),
-    windowStart: HISTORY_WINDOW_START,
+    windowStart,
     periods: inWindow.map((period) => ({
       ...periodInfo(period.slot),
       values: period.values,

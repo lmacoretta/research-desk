@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   growthStateSchema,
+  historyWindowStart,
   metricGrowthSchema,
   metricStateSchema,
   REPORTED_METRIC_IDS,
@@ -54,6 +55,20 @@ const GROWTH = {
     previous: operand("FY2025-Q3", 9_246_000_000),
   },
 };
+
+describe("historyWindowStart", () => {
+  const cases: [string, string][] = [
+    ["2026-12-09T15:00:00.000Z", "2022-01-01"],
+    ["2026-12-31T23:59:59.000Z", "2022-01-01"],
+    ["2027-01-01T00:00:00.000Z", "2023-01-01"],
+    ["2027-03-01T12:00:00.000Z", "2023-01-01"],
+  ];
+  for (const [now, expected] of cases) {
+    it(`${now} → ${expected}`, () => {
+      assert.equal(historyWindowStart(new Date(now)), expected);
+    });
+  }
+});
 
 describe("metricStateSchema: tres estados por dato", () => {
   it("acepta un valor reportado, uno derivado, no disponible y no aplica", () => {

@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { historyWindowStart } from "@/lib/filings/schemas";
 import { DEFAULT_SEC_FIXTURES_DIR } from "@/lib/filings/source/fixtures";
 
 /*
@@ -18,6 +19,12 @@ export const FIXTURE_CIKS = {
 } as const;
 
 export type FixtureTicker = keyof typeof FIXTURE_CIKS;
+
+/** Fecha de la descarga de los fixtures: la fecha de referencia de tests y evals. */
+export const FIXTURE_REFERENCE_DATE = new Date("2026-12-09T15:00:00.000Z");
+
+/** Inicio de la ventana con la fecha de los fixtures (2022-01-01). */
+export const FIXTURE_WINDOW_START = historyWindowStart(FIXTURE_REFERENCE_DATE);
 
 const bodies = new Map<FixtureTicker, unknown>();
 

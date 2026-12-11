@@ -9,7 +9,6 @@ import {
 } from "@/lib/filings/company-facts";
 import { selectFilingFacts, type PeriodSpan } from "@/lib/filings/periods";
 import {
-  HISTORY_WINDOW_START,
   METRICS,
   REPORTED_METRIC_IDS,
   type CompanyType,
@@ -40,13 +39,15 @@ import {
  *   búsqueda es distinta y la resuelve `derive.ts`.
  * - La tabla de excepciones por CIK corrige una clasificación sin tocar el
  *   predicado. Hoy está vacía.
+ * - El predicado recibe el inicio de la ventana (`windowStart`): lo calcula
+ *   quien llama con el reloj inyectado, así la clasificación no lee la hora.
  */
 
 export type MetricTags = readonly TagRef[] | "notApplicable";
 
 export type Template = {
   companyType: CompanyType;
-  matches(facts: CompanyFacts): boolean;
+  matches(facts: CompanyFacts, windowStart: string): boolean;
   metrics: Readonly<Record<ReportedMetricId, MetricTags>>;
 };
 
@@ -80,19 +81,19 @@ export const STANDARD_TEMPLATE = {
 } as const satisfies Template;
 
 /** `true` si la etiqueta tiene algún fact de 10-K/10-Q que termina dentro de la ventana. */
-function hasFactsInWindow(facts: CompanyFacts, tag: TagRef): boolean {
+function hasFactsInWindow(facts: CompanyFacts, tag: TagRef, windowStart: string): boolean {
   const read = readFacts(facts, tag, "USD");
   if (read === null) return false;
-  return selectFilingFacts(read).some((fact) => fact.end >= HISTORY_WINDOW_START);
+  return selectFilingFacts(read).some((fact) => fact.end >= windowStart);
 }
 
 export const BANK_TEMPLATE = {
   companyType: "bank",
   // Ingresos netos de intereses e ingresos no financieros: el formato bancario.
   // AMD tiene `InterestIncomeExpenseNet`, pero no estas dos.
-  matches: (facts: CompanyFacts) =>
-    hasFactsInWindow(facts, "us-gaap:RevenuesNetOfInterestExpense") &&
-    hasFactsInWindow(facts, "us-gaap:NoninterestIncome"),
+  matches: (facts: CompanyFacts, windowStart: string) =>
+    hasFactsInWindow(facts, "us-gaap:RevenuesNetOfInterestExpense", windowStart) &&
+    hasFactsInWindow(facts, "us-gaap:NoninterestIncome", windowStart),
   metrics: {
     revenue: ["us-gaap:RevenuesNetOfInterestExpense"],
     grossProfit: "notApplicable",
@@ -110,13 +111,14 @@ export const TEMPLATE_OVERRIDES: ReadonlyMap<number, CompanyType> = new Map();
 
 export function classifyCompany(
   facts: CompanyFacts,
+  windowStart: string,
   overrides: ReadonlyMap<number, CompanyType> = TEMPLATE_OVERRIDES,
 ): Template {
   const forced = overrides.get(facts.cik);
   if (forced !== undefined) {
     return TEMPLATES.find((template) => template.companyType === forced) ?? STANDARD_TEMPLATE;
   }
-  return TEMPLATES.find((template) => template.matches(facts)) ?? STANDARD_TEMPLATE;
+  return TEMPLATES.find((template) => template.matches(facts, windowStart)) ?? STANDARD_TEMPLATE;
 }
 
 // --- Índice de facts y elección de etiqueta ---------------------------------------

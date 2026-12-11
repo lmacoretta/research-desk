@@ -13,12 +13,12 @@ import {
   type MetricState,
 } from "@/lib/filings/schemas";
 import { classifyCompany } from "@/lib/filings/templates";
-import { loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
+import { FIXTURE_WINDOW_START, loadFixtureBody, type FixtureTicker } from "@/lib/filings/test-fixtures";
 
 function periodsOf(ticker: FixtureTicker): Map<string, PeriodValues> {
   const facts = parseCompanyFacts(loadFixtureBody(ticker));
   assert.ok(facts);
-  const context = buildCompanyContext(facts, classifyCompany(facts));
+  const context = buildCompanyContext(facts, classifyCompany(facts, FIXTURE_WINDOW_START));
   assert.ok(context);
   return new Map(resolveAllPeriods(context).map((period) => [period.slot.periodKey, period]));
 }

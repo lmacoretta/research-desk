@@ -89,10 +89,21 @@ export const COMPANY_TYPES = ["standard", "bank"] as const;
 export const companyTypeSchema = z.enum(COMPANY_TYPES);
 export type CompanyType = z.infer<typeof companyTypeSchema>;
 
-// --- Ventana de historial (Decisión 9) ------------------------------------------------
+// --- Ventana de historial (Decisiones 9 y 17.b) ---------------------------------------
 
-/** Solo se exponen períodos que terminan desde esta fecha. */
-export const HISTORY_WINDOW_START = "2022-01-01";
+/** Años calendario completos antes del año de la fecha de referencia. */
+export const HISTORY_WINDOW_YEARS = 4;
+
+/**
+ * Inicio de la ventana: el 1 de enero de (año UTC de `now` − 4). Solo se
+ * exponen períodos que terminan desde esa fecha. `now` sale del reloj
+ * inyectado; con la fecha de los fixtures (2026-12-09) da 2022-01-01.
+ */
+export function historyWindowStart(now: Date): string {
+  return `${now.getUTCFullYear() - HISTORY_WINDOW_YEARS}-01-01`;
+}
+
+const windowStartSchema = z.string().regex(/^\d{4}-01-01$/);
 
 // --- Estados por dato y procedencia (Decisión 8, puntos 7 a 9) --------------------------
 
@@ -256,7 +267,7 @@ export const financialDatasetSchema = z
     entityName: z.string(),
     companyType: companyTypeSchema,
     fiscalYearEnd: z.string().min(1).nullable(),
-    windowStart: z.literal(HISTORY_WINDOW_START),
+    windowStart: windowStartSchema,
     periods: z.array(normalizedPeriodSchema),
     periodsBeforeWindow: z.array(periodInfoSchema),
   })
