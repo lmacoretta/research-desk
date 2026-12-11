@@ -95,7 +95,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
   - con 2027-03-01 ningún período de AMD termina antes de 2023-01-01 y el FY2022 queda en `periodsBeforeWindow`;
   - los tests de las secciones 3 y 4 pasan sin cambiar valores esperados;
   - `grep` no encuentra `HISTORY_WINDOW_START` ni `"2022-01-01"` fuera de tests y fixtures
-- [ ] 4b.4 Etiquetas de ingresos, ganancia neta y acciones (Decisión 17.c, puntos 1, 2, 4 y 5): `Revenues` primero en `standard`, `NetIncomeLossAvailableToCommonStockholdersBasic` entre `NetIncomeLoss` y `ProfitLoss` en `standard`, y `dei` con fecha ≥ cierre; verificar con tests:
+- [x] 4b.4 Etiquetas de ingresos, ganancia neta y acciones (Decisión 17.c, puntos 1, 2, 4 y 5): `Revenues` primero en `standard`, `NetIncomeLossAvailableToCommonStockholdersBasic` entre `NetIncomeLoss` y `ProfitLoss` en `standard`, y `dei` con fecha ≥ cierre; verificar con tests:
   - extracto con `Revenues` y la etiqueta de contratos en el mismo período (forma de OSCR) → ingresos = `Revenues`;
   - extracto sin `NetIncomeLoss` con las otras dos (forma de CAT) → la atribuible a accionistas comunes;
   - extracto con `dei` del mismo día que el cierre (forma de JPM) → acciones reportadas;

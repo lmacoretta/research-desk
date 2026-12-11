@@ -67,15 +67,24 @@ export const STANDARD_TEMPLATE = {
   companyType: "standard",
   matches: () => true,
   metrics: {
+    // `Revenues` primero: cuando una empresa informa las dos, la de contratos
+    // con clientes deja afuera primas (OSCR: 6,3 M contra 5.139,3 M) o
+    // ingresos financieros (MELI: 7.506 M contra 10.750 M). Decisión 17.c.
     revenue: [
-      "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
       "us-gaap:Revenues",
+      "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
       "us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax",
       "us-gaap:SalesRevenueNet",
     ],
     grossProfit: ["us-gaap:GrossProfit"],
     operatingIncome: ["us-gaap:OperatingIncomeLoss"],
-    netIncome: ["us-gaap:NetIncomeLoss", "us-gaap:ProfitLoss"],
+    // Sin `NetIncomeLoss` (CAT), la atribuible a los accionistas comunes antes
+    // que `ProfitLoss`, que incluye a los minoritarios. Decisión 17.c.
+    netIncome: [
+      "us-gaap:NetIncomeLoss",
+      "us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic",
+      "us-gaap:ProfitLoss",
+    ],
     ...COMMON_METRICS,
   },
 } as const satisfies Template;

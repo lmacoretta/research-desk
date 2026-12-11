@@ -88,7 +88,8 @@ describe("plantillas", () => {
 
   it("los ingresos de un banco no incluyen la etiqueta de ingresos por contratos", () => {
     assert.deepEqual(BANK_TEMPLATE.metrics.revenue, ["us-gaap:RevenuesNetOfInterestExpense"]);
-    assert.equal(STANDARD_TEMPLATE.metrics.revenue[0], "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax");
+    // En una empresa estándar el total va primero (Decisión 17.c): la de contratos puede dejar afuera primas o intereses.
+    assert.equal(STANDARD_TEMPLATE.metrics.revenue[0], "us-gaap:Revenues");
   });
 });
 

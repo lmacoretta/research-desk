@@ -142,8 +142,9 @@ function derivedDifference(
   };
 }
 
-// Las acciones de la carátula (dei) tienen la fecha de presentación, posterior
-// al cierre: se busca la primera dentro de este plazo, la del documento del período.
+// Las acciones de la carátula (dei) tienen una fecha igual o posterior al
+// cierre (JPM usa la del cierre; la mayoría, una cercana a la presentación):
+// se busca la primera dentro de este plazo, la del documento del período.
 const COVER_MAX_DAYS_AFTER_END = 100;
 
 function resolveInstant(index: FactIndex, tags: readonly TagRef[], unit: FactUnit, slot: PeriodSlot): MetricState {
@@ -151,7 +152,7 @@ function resolveInstant(index: FactIndex, tags: readonly TagRef[], unit: FactUni
     if (tag.startsWith("dei:")) {
       const limit = addDays(slot.end, COVER_MAX_DAYS_AFTER_END);
       const cover = factsOf(index, tag, unit)
-        .filter((fact) => fact.end > slot.end && fact.end <= limit)
+        .filter((fact) => fact.end >= slot.end && fact.end <= limit)
         .sort((a, b) => a.end.localeCompare(b.end))[0];
       if (cover !== undefined) return reported(cover, METRICS.sharesOutstanding.unit);
       continue;

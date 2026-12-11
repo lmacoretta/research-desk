@@ -223,6 +223,85 @@ describe("acciones en circulación", () => {
     assert.equal(shares.value, 1_000);
     assert.equal(shares.sources[0].taxonomy, "dei");
   });
+
+  it("la carátula con la misma fecha que el cierre también es del período (forma de JPM)", () => {
+    const context = syntheticContext({
+      "us-gaap": { RevenueFromContractWithCustomerExcludingAssessedTax: annualUsd(400) },
+      dei: {
+        EntityCommonStockSharesOutstanding: {
+          units: {
+            shares: [
+              { end: "2025-12-31", val: 3_000, accn: "k", form: "10-K", filed: "2026-02-20" },
+              { end: "2026-02-10", val: 1_000, accn: "k2", form: "10-K", filed: "2026-02-20" },
+            ],
+          },
+        },
+      },
+    });
+    const shares = expectValue(fy2025Values(context).sharesOutstanding);
+    assert.equal(shares.value, 3_000);
+    assert.equal(shares.origin, "reported");
+  });
+});
+
+// --- Etiquetas de respaldo de la validación amplia (Decisión 17.c) ----------------------
+
+/** Un fact anual de 2025 en USD, con la forma de companyfacts. */
+function annualUsd(val: number) {
+  return { units: { USD: [{ start: "2025-01-01", end: "2025-12-31", val, accn: "k", form: "10-K", filed: "2026-02-20" }] } };
+}
+
+function syntheticContext(facts: Record<string, Record<string, unknown>>): CompanyContext {
+  const parsed = parseCompanyFacts({ cik: 9, entityName: "Synthetic", facts });
+  assert.ok(parsed);
+  const context = buildCompanyContext(parsed, classifyCompany(parsed, FIXTURE_WINDOW_START));
+  assert.ok(context);
+  return context;
+}
+
+function fy2025Values(context: CompanyContext): Record<MetricId, MetricState> {
+  const fy = context.slots.find((slot) => slot.periodKey === "FY2025");
+  assert.ok(fy);
+  return resolvePeriodValues(context, fy);
+}
+
+describe("etiquetas de respaldo de la validación amplia", () => {
+  it("con ingresos totales y por contratos en el mismo período, gana el total (forma de OSCR)", () => {
+    const context = syntheticContext({
+      "us-gaap": {
+        Revenues: annualUsd(11_701_400_000),
+        RevenueFromContractWithCustomerExcludingAssessedTax: annualUsd(28_600_000),
+      },
+    });
+    const revenue = expectValue(fy2025Values(context).revenue);
+    assert.equal(revenue.value, 11_701_400_000);
+    assert.equal(revenue.sources[0].tag, "Revenues");
+  });
+
+  it("sin NetIncomeLoss, la ganancia neta es la atribuible a los accionistas comunes (forma de CAT)", () => {
+    const context = syntheticContext({
+      "us-gaap": {
+        Revenues: annualUsd(67_589_000_000),
+        ProfitLoss: annualUsd(8_882_000_000),
+        NetIncomeLossAvailableToCommonStockholdersBasic: annualUsd(8_884_000_000),
+      },
+    });
+    const netIncome = expectValue(fy2025Values(context).netIncome);
+    assert.equal(netIncome.value, 8_884_000_000);
+    assert.equal(netIncome.sources[0].tag, "NetIncomeLossAvailableToCommonStockholdersBasic");
+  });
+
+  it("con NetIncomeLoss, la atribuible a los accionistas comunes no se usa (forma de WFC)", () => {
+    const context = syntheticContext({
+      "us-gaap": {
+        RevenuesNetOfInterestExpense: annualUsd(83_699_000_000),
+        NetIncomeLoss: annualUsd(21_338_000_000),
+        NetIncomeLossAvailableToCommonStockholdersBasic: annualUsd(20_285_000_000),
+      },
+    });
+    const netIncome = expectValue(fy2025Values(context).netIncome);
+    assert.equal(netIncome.value, 21_338_000_000);
+  });
 });
 
 describe("márgenes", () => {
