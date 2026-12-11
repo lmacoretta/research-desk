@@ -227,3 +227,76 @@ Todos salen de los tests sobre los fixtures.
 
 - Un período se identifica por sus fechas y un año fiscal por sus anuales. Todo lo que dice el documento sobre sí mismo (`fy`, `fp`, `frame`) es una pista, no una clave.
 - Un faltante tiene que viajar como un estado con motivo, nunca como un número. Así el modelo no puede confundir "no lo sé" con "es cero".
+
+---
+
+# 4b. Validación amplia, free cash flow y ventana móvil
+
+## Qué se hizo
+
+Antes de construir la herramienta quise comprobar que la normalización generaliza y no está ajustada a AMD, SOFI y ELF. La corrí en vivo, sin modelo, sobre diez empresas que nunca había mirado (PLTR, MELI, AAPL, JPM, WFC, OSCR, KO, CAT, PYPL y NU). Encontró cinco problemas reales, que corregí. Además sumé el free cash flow y una ventana de historial que se mueve con el año.
+
+- `scripts/validate-normalization.ts`: por empresa muestra el tipo, la etiqueta usada en cada métrica, lo que no está disponible y por qué, los valores del último trimestre y del último año (ingresos, ganancia neta, capex y FCF), y al lado las etiquetas candidatas que **no** se eligieron. Esa última columna fue la que mostró los errores.
+- `lib/filings/source/sec.ts`: timeout por endpoint (10 s el mapa, 30 s companyfacts).
+- `lib/filings/schemas.ts`: `historyWindowStart(now)`, dos métricas nuevas (`capitalExpenditures`, `freeCashFlow`) y `ComputedMetricId`.
+- `lib/filings/templates.ts`: orden nuevo de ingresos y ganancia neta, etiquetas de capex, y `freeCashFlow: "derived" | "notApplicable"` por plantilla.
+- `lib/filings/derive.ts`: `resolveFreeCashFlow` y la carátula (`dei`) con fecha ≥ cierre.
+- `lib/filings/normalize.ts`: `windowStart` obligatorio y un resultado tipado (`INVALID_BODY` / `UNSUPPORTED_FILER`) en vez de `null`.
+- `scripts/gen-sec-fixtures.mjs` y `evals/fixtures/sec/`: etiquetas de capex, señuelos nuevos y corte por fecha de presentación.
+
+## Conceptos clave
+
+### Validación amplia
+
+Es correr el código contra datos que no se usaron para escribirlo. Los tests de las secciones 3 y 4 prueban que la normalización hace bien lo que se le pidió con tres empresas. No prueban que esas tres representen a todas. Un error de etiqueta no tira error: da **un número creíble y falso**. Por eso el script muestra las alternativas: si `Revenues` dice 5.139 M y la etiqueta elegida dice 6,3 M, el problema salta a la vista.
+
+### Free cash flow (FCF)
+
+FCF = flujo de caja operativo − capex. Es la caja que deja el negocio después de invertir en activos fijos. No es una métrica GAAP: ninguna empresa lo reporta en XBRL. Por eso:
+
+- siempre sale con `origin: "derived"`, la fórmula `operatingCashFlow - capitalExpenditures` y los facts de los dos operandos;
+- el capex (`capitalExpenditures`) sí es una métrica reportada, de clase `cashFlow`: viene acumulado en el año y sus trimestres se derivan restando acumulados, con la misma etiqueta en los dos lados, igual que el flujo operativo;
+- tiene crecimiento `yoy`/`qoq` como cualquier métrica de monto.
+
+Ejemplo verificado, AMD FY2026-Q3:
+- flujo operativo (6.523 − 5.321) = 1.202 M;
+- capex (1.845 − 1.197) = 648 M;
+- FCF **554 M**, con 4 facts en la procedencia;
+- contra el Q3 2025 (1.901 M), `yoy` = **−70,86 %**; contra el Q2 2026 (1.558 M), `qoq` = **−64,44 %**.
+
+### Ventana móvil
+
+Antes la ventana era la constante 2022-01-01. Ahora es el 1 de enero de (año de la fecha de referencia − 4). La normalización no lee el reloj: recibe `windowStart` ya calculado. Así sigue siendo una función pura, y tests y evals pasan la fecha fija de los fixtures (2026-12-09 → 2022-01-01). Hoy ningún resultado cambia. El 1 de enero de 2027 la ventana pasa sola a 2023-01-01.
+
+### Emisor no cubierto
+
+NU presenta 20-F con normas IFRS. Su companyfacts solo tiene la taxonomía `ifrs-full`, sin ningún 10-K ni 10-Q. Antes la normalización devolvía `null` y la herramienta habría dicho "la fuente no está disponible", que es falso. Ahora devuelve `UNSUPPORTED_FILER`: no es una falla, es una empresa que esta fuente no cubre.
+
+## Decisiones
+
+- **`Revenues` primero en `standard`.** OSCR (aseguradora) pone en la etiqueta de contratos con clientes solo sus comisiones: 6,3 M contra 5.139,3 M de ingresos totales con primas. MELI deja afuera los ingresos financieros por crédito: 7.506 M contra 10.750 M. Es la misma trampa que SOFI, pero en empresas `standard`. Comprobé que AMD, SOFI y ELF no cambian ni un valor: comparé el dataset completo antes y después y salió idéntico.
+- **Ganancia neta: `NetIncomeLossAvailableToCommonStockholdersBasic` antes que `ProfitLoss`.** CAT no informa `NetIncomeLoss`, y `ProfitLoss` incluye a los minoritarios. Solo se usa cuando falta `NetIncomeLoss`, así que no afecta a las empresas con preferidas que sí la informan (WFC).
+- **Capex: una sola etiqueta por período, la amplia primero.** `PaymentsToAcquireProductiveAssets` (incluye intangibles y software) y después `PaymentsToAcquirePropertyPlantAndEquipment`.
+  - **No sumo etiquetas.** Desde companyfacts no hay forma de saber si la línea principal ya incluye el software. Sumar `PaymentsForSoftware` podría contarlo dos veces y rompería la regla de "una etiqueta por operando".
+  - **El software capitalizado entra** solo cuando la línea de capex de la empresa lo incluye (SOFI, MELI).
+- **SOFI Q3 2026: capex `NOT_DERIVABLE`.** En ese 10-Q SOFI cambió de etiqueta: el 6M está en la vieja y el 9M en la nueva. Las dos valen 176,0 M en el 9M 2025, así que son el mismo concepto. Aun así, no inventé una regla de "etiquetas equivalentes" validada con un solo caso: el dato queda no disponible, que es honesto.
+- **FCF `not_applicable` en bancos, capex sí aplica.** El flujo operativo de un banco incluye originar préstamos (SOFI: −9.217,6 M en 9 meses), así que restarle el capex no mide caja libre. El capex de un banco, en cambio, es un pago real.
+- **`windowStart` obligatorio, sin valor por defecto.** Un valor por defecto con `new Date()` habría metido el reloj real en una función pura. Si un llamador lo olvida, el compilador avisa.
+- **Fixtures cortados en `filed` ≤ 2026-12-09.** Regeneré el 2026-12-11. Sin el corte, un filing presentado entre medio habría movido valores esperados. Verifiqué que la regeneración solo **agregó** etiquetas: ningún fact existente cambió.
+- **Timeout de 30 s para companyfacts.** JPM pesa 8,2 MB, y el primer pedido venció a los 10 s mientras bajaba el cuerpo. El mapa de tickers sigue en 10 s.
+
+## Problemas
+
+- **Los errores de etiqueta no se ven en los tests.** Pasaban todos y OSCR tenía ingresos de 6,3 M. Solo se vieron al poner al lado las etiquetas no elegidas.
+- **JPM: acciones en circulación faltantes.** La carátula (`dei`) de JPM tiene la misma fecha que el cierre, y yo buscaba una fecha estrictamente posterior. Era un `>` que tenía que ser `>=`.
+- **NU: CIK como texto.** La SEC manda el `cik` de NU como `"0001691493"` y la validación de la cabecera lo rechazaba. Ahora acepto número o texto numérico. Un test viejo esperaba que `"1"` fallara, y lo cambié a `"uno"`: es un cambio de comportamiento aprobado en el spec, no un ajuste para que pase.
+- **Un reemplazo mío borró tests.** Al reescribir el final de `normalize.test.ts` corté sin querer los tests de `describeFiscalYearEnd`. Lo detectó el lint (un import sin usar) y los recuperé del commit anterior.
+- **Observaciones sin cambio:**
+  - JPM y WFC no informan capex: los Q1 y los años quedan `NOT_REPORTED`, y los Q2–Q4 `NOT_DERIVABLE` (no hay acumulados que restar). Es el mismo criterio que ya tenían las otras métricas de flujo.
+  - MELI cambió la etiqueta de capex a fines de 2022: el crecimiento a través del cambio da `TAG_MISMATCH`.
+  - El FCF de una fintech (MELI) o una aseguradora (OSCR) incluye en el flujo operativo plata de clientes y primas, así que oscila mucho. La fórmula es la misma; la lectura no.
+
+## Para recordar
+
+- Un test prueba que el código hace lo que pensé; una validación contra datos nuevos prueba que lo que pensé alcanza. La segunda encontró cinco problemas que la primera no podía ver.
+- Cuando dos etiquetas pueden ser "la misma métrica", mostrar las dos lado a lado es más barato que adivinar cuál es la correcta.
