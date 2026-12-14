@@ -48,6 +48,8 @@ const ERROR_REASONS: Record<ToolErrorCode, string> = {
   RATE_LIMITED: "se alcanzó el límite de consultas de la fuente",
   ACCESS_DENIED: "el plan de datos no incluye este dato",
   UPSTREAM_UNAVAILABLE: "la fuente de datos no responde",
+  // Lo emite solo Filings; está porque el mapa tiene que cubrir todos los códigos.
+  UNSUPPORTED_FILER: "la empresa no presenta estados contables US GAAP en la SEC",
 };
 
 const GENERIC_REASON = "la consulta falló";

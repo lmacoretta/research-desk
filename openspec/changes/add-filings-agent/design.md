@@ -182,6 +182,9 @@ Elegida: **memoria**, con estas características:
 - **Single-flight:** dos consultas simultáneas por la misma empresa hacen un solo pedido.
 - **`fetchedAt`** de la procedencia es el momento del pedido a la SEC, no el del acierto en caché.
 - **En evals** cada corrida crea su caché, así los casos no dependen del orden.
+- **Clave de empresa `cik:windowStart`** (sección 5): si la ventana se mueve de año, no se reusa el dataset de la anterior.
+- **Compartida por el proceso** (sección 5): las herramientas se crean en cada consulta, así que la caché vive en `globalThis`, una por proveedor (`sec` o `fixture`), como el limitador de la SEC. Las evals y los tests inyectan la suya.
+- **Emisores no cubiertos** (sección 5, confirmado por el usuario el 2026-12-14): `UNSUPPORTED_FILER` se guarda con el mismo TTL que un dataset, porque es un dato de la empresa y no un error pasajero. Los errores pasajeros (timeouts, `UPSTREAM_UNAVAILABLE`, `RATE_LIMITED`) y un cuerpo inválido no se guardan.
 
 Pasar a Postgres es un cambio de la implementación de `source/cache.ts`, con la misma interfaz, cuando haya despliegue.
 
@@ -304,6 +307,13 @@ Elegida: **`getFinancials`**.
 - Los períodos van del más reciente al más viejo y solo traen las métricas pedidas: nunca el JSON crudo.
 - `growth` viene siempre, sin un parámetro que lo pida: es la pregunta más común y un parámetro más es algo más que el modelo puede armar mal. Solo trae las métricas de monto pedidas, y `qoq` solo en trimestres. Las bases se buscan en todo el dataset, aunque `limit` no las devuelva como períodos.
 - `fiscalYearEnd` va en texto (`"03-31"`, o `"52/53 semanas, último sábado de diciembre"`), así el modelo puede explicar el calendario sin inventarlo.
+
+**Ajustes de la sección 5** (confirmados por el usuario el 2026-12-14):
+- **`data.windowStart` va siempre**, no solo dentro de `outsideWindow`: el prompt toma de ahí el inicio del historial (Decisión 12). La descripción de la herramienta también lo nombra, armada con el reloj de la consulta.
+- **Año fiscal sin datos presentados** (un año futuro, o el anual FY2026 de AMD antes de su 10-K): `ok: true` con `periods: []` y `data.latestPeriodKey`, el período más reciente de la empresa de cualquier tipo (`"FY2026-Q3"`), para que el agente explique que ese año todavía no tiene datos y cuál es el último que sí hay. No es `NOT_FOUND`, cuyo mensaje dice que no hay datos del ticker. `latestPeriodKey` solo está cuando `periods` viene vacío.
+- **Un año fiscal cuyo cierre es anterior a la ventana** se decide con el dataset: si todos sus períodos conocidos están en `periodsBeforeWindow`, es `INVALID_INPUT`. El esquema solo rechaza lo que no puede ser válido: años antes de (año de la ventana − 1) o después de (año actual + 1).
+- **Métricas repetidas** se devuelven una vez.
+- **Vista del modelo.** El resultado completo lleva los facts de la SEC de cada valor y de cada operando del crecimiento: los necesita la verificación (Decisión 11). Pero son el 85 % del peso: 8 trimestres × 8 métricas de AMD pesan unos 136 KB (unos 40.000 tokens). `toModelView` (en `lib/filings/tools.ts`) quita `sources` de cada valor y deja en cada crecimiento solo `previous: { periodKey, value }`. Con eso, el mismo pedido pesa unos 21 KB. El modelo ve la vista; el servidor verifica contra el resultado completo. La conexión con el harness queda para la tarea 6.3: hoy `citable` reemplaza cualquier `toModelOutput` de la herramienta, así que tiene que aceptar una proyección por herramienta.
 
 ### 11. Esquema de salida y verificación de Filings
 

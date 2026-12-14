@@ -125,7 +125,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
 
 ## 5. Herramienta `getFinancials` (`filings-data`)
 
-- [ ] 5.1 Implementar `createFilingsTools(source, clock)` con `getFinancials` (la ventana sale de `historyWindowStart(clock())` y entra en la clave de la caché; `UNSUPPORTED_FILER` de la normalización se informa con el código nuevo `UNSUPPORTED_FILER` del conjunto compartido, con mensaje fijo, Decisión 17) (input `.strict()`: ticker, 1–8 métricas, `periodType`, `fiscalYear` nullable, `limit`; `execute` que nunca lanza; resultado acotado con `company`, `periods` (con `values` y `growth`) y `provenance`) y sus esquemas de input exportados para el redactor de UI; verificar con tests sobre la fuente de fixtures:
+- [x] 5.1 Implementar `createFilingsTools(source, clock)` con `getFinancials` (la ventana sale de `historyWindowStart(clock())` y entra en la clave de la caché; `UNSUPPORTED_FILER` de la normalización se informa con el código nuevo `UNSUPPORTED_FILER` del conjunto compartido, con mensaje fijo, Decisión 17) (input `.strict()`: ticker, 1–8 métricas, `periodType`, `fiscalYear` nullable, `limit`; `execute` que nunca lanza; resultado acotado con `company`, `periods` (con `values` y `growth`) y `provenance`) y sus esquemas de input exportados para el redactor de UI; verificar con tests sobre la fuente de fixtures:
   - 4 trimestres de AMD traen solo las métricas pedidas;
   - con `limit: 1`, el último trimestre de AMD trae `growth.revenue.yoy` y `qoq` aunque sus bases no estén entre los períodos devueltos;
   - un pedido de EPS no trae `growth`;
@@ -135,8 +135,8 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
   - un cuerpo de la fuente mal formado da `UPSTREAM_UNAVAILABLE`;
   - un cuerpo con forma de NU da `UNSUPPORTED_FILER`;
   - con el reloj en 2027-03-01, `fiscalYear: 2022` de AMD da `INVALID_INPUT` y la caché no reusa el dataset de la ventana anterior
-- [ ] 5.2 Verificar el desacople y el tamaño: un test importa `lib/filings/tools.ts` sin importar nada de `lib/agents/` ni de `lib/market-data/`, y otro comprueba que un pedido de 8 trimestres × 8 métricas serializado ocupa menos que un tope fijado en el test, sin claves del JSON crudo de la SEC
-- [ ] 5.3 Escribir `docs/learnings/add-filings-agent/5-herramienta-getfinancials.md` (por qué una herramienta genérica, forma del resultado con `growth`, cómo se acota); verificar el link en el README
+- [x] 5.2 Verificar el desacople y el tamaño: un test importa `lib/filings/tools.ts` sin importar nada de `lib/agents/` ni de `lib/market-data/`, y otro comprueba que un pedido de 8 trimestres × 8 métricas serializado ocupa menos que un tope fijado en el test, sin claves del JSON crudo de la SEC
+- [x] 5.3 Escribir `docs/learnings/add-filings-agent/5-herramienta-getfinancials.md` (por qué una herramienta genérica, forma del resultado con `growth`, cómo se acota); verificar el link en el README
 
 ## 6. Agente de Filings (`filings-agent`)
 
@@ -148,7 +148,7 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
   - celda `unavailable` o `not_applicable` → `unavailable` con motivo fijo;
   - resto → "no verificado";
   - verificar con tests, incluido el margen bruto de SOFI citado con número, un valor de ingresos de SOFI que no coincide, el `yoy` de ingresos de AMD citado bien y mal, y un crecimiento `NON_POSITIVE_BASE` citado con número
-- [ ] 6.3 Crear la definición del agente (`id` `filings-agent`, trace `answer-filings-question`, herramientas, límites, `getFilingsModel`) y `ui-message.ts` (`FilingsUIMessage`); verificar con un test de modelo simulado de `ai/test`:
+- [ ] 6.3 Crear la definición del agente (`id` `filings-agent`, trace `answer-filings-question`, herramientas, límites, `getFilingsModel`) y `ui-message.ts` (`FilingsUIMessage`); conectar `toModelView` de `lib/filings/tools.ts` para que el modelo vea la vista sin facts (hoy `citable` reemplaza cualquier `toModelOutput`: tiene que aceptar una proyección por herramienta, sin cambiar lo que ve el modelo de Market Data; ajuste de la sección 5 en la Decisión 10); verificar con un test de modelo simulado de `ai/test`:
   - una consulta pasa por el harness;
   - devuelve una respuesta que valida contra el esquema;
   - el trace usa el nombre del agente;

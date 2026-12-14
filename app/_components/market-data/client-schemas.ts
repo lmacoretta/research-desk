@@ -20,6 +20,7 @@ const TOOL_ERROR_CODES = {
   RATE_LIMITED: "RATE_LIMITED",
   ACCESS_DENIED: "ACCESS_DENIED",
   UPSTREAM_UNAVAILABLE: "UPSTREAM_UNAVAILABLE",
+  UNSUPPORTED_FILER: "UNSUPPORTED_FILER",
 } as const satisfies { [K in ToolErrorCode]: K };
 
 export const clientToolErrorSchema = z

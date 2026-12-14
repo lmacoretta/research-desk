@@ -83,6 +83,10 @@ El sistema MUST distinguir una empresa que no presenta 10-K ni 10-Q con datos US
 - **WHEN** se piden datos de una empresa cuyo companyfacts solo tiene la taxonomía `ifrs-full` y formularios 20-F, con el CIK como texto
 - **THEN** la herramienta devuelve el error de emisor no cubierto, no el de fuente no disponible, y no informa ningún período
 
+#### Scenario: Segunda consulta por un emisor no cubierto
+- **WHEN** dos consultas seguidas piden datos de NU dentro del tiempo de vida de la caché
+- **THEN** las dos devuelven el error de emisor no cubierto y se hace un solo request de companyfacts, porque es un dato de la empresa y no un error pasajero
+
 ### Requirement: Tres estados por dato
 Cada métrica de cada período MUST tener uno de tres estados: un valor, no disponible (con un motivo del conjunto cerrado: no reportado o no derivable) o no aplica. Un dato faltante MUST NOT informarse como cero ni como `null` dentro de un valor.
 
@@ -217,6 +221,10 @@ Las herramientas MUST devolver solo las métricas pedidas, ya normalizadas y con
 #### Scenario: Año fuera de la ventana
 - **WHEN** con la fecha de referencia 2026-12-09, el modelo pide el año fiscal 2019
 - **THEN** la herramienta devuelve `INVALID_INPUT` sin pedir datos a la SEC
+
+#### Scenario: Año fiscal sin datos presentados todavía
+- **WHEN** con la fecha de referencia 2026-12-09, el modelo pide el anual del año fiscal 2026 de AMD, cuyo 10-K todavía no se presentó
+- **THEN** el resultado es exitoso, sin períodos, e informa el período más reciente disponible (`FY2026-Q3`)
 
 ### Requirement: Ventana de historial móvil
 Solo MUST exponerse períodos que terminan desde el inicio de la ventana de historial: el 1 de enero de (año de la fecha de referencia − 4), con la fecha de referencia tomada del reloj inyectado. Los tests y las evals MUST usar la fecha de referencia fija de los fixtures.

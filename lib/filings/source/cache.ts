@@ -24,7 +24,10 @@ import type {
  *
  * Qué se guarda:
  * - Solo resultados `ok: true`. Un error (429, timeout) no se cachea: el
- *   próximo pedido lo reintenta.
+ *   próximo pedido lo reintenta. Que una empresa no esté cubierta
+ *   (`UNSUPPORTED_FILER`) no es un error pasajero sino un dato de la empresa:
+ *   la herramienta lo guarda como un resultado `ok` (ver `CompanyCacheEntry`
+ *   en `lib/filings/tools.ts`).
  * - El resultado tal cual lo devolvió la carga, con su `fetchedAt`. Un acierto
  *   devuelve el mismo objeto, así la procedencia informa cuándo se pidió a la
  *   SEC, no cuándo se leyó de la caché.

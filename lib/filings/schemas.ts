@@ -1,6 +1,9 @@
 import "server-only";
 import { z } from "zod";
 
+import { toolErrorSchema } from "@/lib/tools/errors";
+import { filingsProviderSchema } from "@/lib/filings/source/types";
+
 /*
  * Vocabulario de la normalización de filings: métricas, tipos de empresa y
  * ventana de historial (Decisiones 7, 8 y 9 del design).
@@ -293,3 +296,73 @@ export const financialDatasetSchema = z
   })
   .strict();
 export type FinancialDataset = z.infer<typeof financialDatasetSchema>;
+
+// --- Resultado de `getFinancials` (Decisiones 9 y 10) ----------------------------------------
+
+export const PERIOD_TYPES = ["quarter", "annual"] as const;
+export const periodTypeSchema = z.enum(PERIOD_TYPES);
+export type PeriodType = z.infer<typeof periodTypeSchema>;
+
+const periodKeySchema = periodInfoSchema.shape.periodKey;
+
+/**
+ * Un período del resultado: solo las métricas pedidas y el crecimiento de
+ * las de monto entre ellas (`partialRecord`: cada clave es opcional).
+ */
+export const financialsPeriodSchema = periodInfoSchema
+  .extend({
+    values: z.partialRecord(metricIdSchema, metricStateSchema),
+    growth: z.partialRecord(amountMetricIdSchema, metricGrowthSchema),
+  })
+  .strict();
+export type FinancialsPeriod = z.infer<typeof financialsPeriodSchema>;
+
+export const financialsCompanySchema = z
+  .object({
+    ticker: z.string(),
+    cik: z.number().int().positive(),
+    name: z.string(),
+    companyType: companyTypeSchema,
+    fiscalYearEnd: z.string().min(1).nullable(),
+  })
+  .strict();
+
+/** Períodos pedidos que terminan antes de la ventana (Decisión 9). Solo está si hay alguno. */
+export const outsideWindowSchema = z
+  .object({ windowStart: windowStartSchema, periodKeys: z.array(periodKeySchema).min(1) })
+  .strict();
+
+/*
+ * - `windowStart` va siempre: el prompt explica el historial con este valor
+ *   y no con una fecha escrita en el texto (Decisión 12).
+ * - `latestPeriodKey` solo está cuando `periods` viene vacío (un año fiscal
+ *   sin datos presentados todavía): es el período más reciente de la
+ *   empresa, de cualquier tipo, o `null` si no tiene ninguno en la ventana.
+ */
+export const financialsDataSchema = z
+  .object({
+    company: financialsCompanySchema,
+    windowStart: windowStartSchema,
+    periods: z.array(financialsPeriodSchema),
+    outsideWindow: outsideWindowSchema.optional(),
+    latestPeriodKey: periodKeySchema.nullable().optional(),
+  })
+  .strict();
+export type FinancialsData = z.infer<typeof financialsDataSchema>;
+
+export const filingsProvenanceSchema = z
+  .object({
+    provider: filingsProviderSchema,
+    endpoint: z.literal("companyfacts"),
+    ticker: z.string(),
+    cik: z.number().int().positive(),
+    fetchedAt: z.iso.datetime(),
+  })
+  .strict();
+export type FilingsProvenance = z.infer<typeof filingsProvenanceSchema>;
+
+export const financialsResultSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), data: financialsDataSchema, provenance: filingsProvenanceSchema }).strict(),
+  z.object({ ok: z.literal(false), error: toolErrorSchema }).strict(),
+]);
+export type FinancialsResult = z.infer<typeof financialsResultSchema>;

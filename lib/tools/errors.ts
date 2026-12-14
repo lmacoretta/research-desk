@@ -25,6 +25,10 @@ export const TOOL_ERROR_CODES = [
   "RATE_LIMITED",
   "ACCESS_DENIED",
   "UPSTREAM_UNAVAILABLE",
+  // Filings: la empresa no presenta 10-K/10-Q en US GAAP (NU presenta 20-F en
+  // IFRS). Es un dato de la empresa, no una falla de la fuente (Decisión 17.c).
+  // Market Data nunca lo emite.
+  "UNSUPPORTED_FILER",
 ] as const;
 
 export const toolErrorCodeSchema = z.enum(TOOL_ERROR_CODES);
@@ -46,6 +50,8 @@ const MESSAGES: Record<ToolErrorCode, string> = {
   RATE_LIMITED: "The data provider rate limit was reached. Try again later.",
   ACCESS_DENIED: "This data is not available with the current data plan.",
   UPSTREAM_UNAVAILABLE: "The data provider is unavailable right now.",
+  UNSUPPORTED_FILER:
+    "This company does not file US GAAP 10-K/10-Q reports with the SEC, so its financial data is not covered.",
 };
 
 export function toolError(code: ToolErrorCode): ToolError {
