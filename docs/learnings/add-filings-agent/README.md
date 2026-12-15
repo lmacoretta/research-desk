@@ -6,5 +6,6 @@
 - [3. Cliente de la SEC y caché](3-cliente-sec.md)
 - [4. Normalización de companyfacts](4-normalizacion.md) (incluye la 4b: validación amplia, free cash flow y ventana móvil)
 - [5. Herramienta `getFinancials`](5-herramienta-getfinancials.md)
+- [6. Agente de Filings](6-agente-filings.md)
 
 Trampas que pueden repetirse en otros cambios: [hallazgos.md](../hallazgos.md).

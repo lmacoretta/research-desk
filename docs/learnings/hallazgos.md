@@ -21,8 +21,36 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 
 - **Qué pasa:** `citable` (en `lib/agents/core/agent.ts`) reemplaza el `toModelOutput` de cada herramienta por `{ toolCallId, result }` con el output completo.
 - **Cómo se nota:** con los facts de la SEC, un pedido grande de `getFinancials` pesa unos 136 KB (unos 40.000 tokens).
-- **Cómo se resuelve:** una proyección para el modelo (`toModelView`), separada del resultado completo que usa la verificación. Conectarla en el harness es la tarea 6.3.
-- **Dónde:** [add-filings-agent, sección 5](add-filings-agent/5-herramienta-getfinancials.md).
+- **Cómo se resuelve:** una proyección para el modelo (`toModelView`), separada del resultado completo que usa la verificación. Desde la sección 6, la definición de cada agente la declara en `modelViews` y `citable` la aplica; sin vista, el modelo recibe el output entero, como antes.
+- **Dónde:** [add-filings-agent, sección 5](add-filings-agent/5-herramienta-getfinancials.md) y [sección 6](add-filings-agent/6-agente-filings.md).
+
+### Sin integración de telemetría, el AI SDK no emite spans en los tests
+
+- **Qué pasa:** con un `NodeTracerProvider` en memoria y un modelo simulado, solo aparece la observación raíz del harness. El AI SDK no crea spans propios si no hay una integración de telemetría registrada.
+- **Cómo se nota:** un test que busca el `functionId` del agente en los spans no encuentra ninguno.
+- **Cómo se resuelve:** probar el trace con la observación raíz (nombre, tags y metadata) y el `functionId` en los settings del `ToolLoopAgent` (`createAgentSettings(...).telemetry`).
+- **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md).
+
+### `toModelOutput` puede devolver una promesa
+
+- **Qué pasa:** el tipo de retorno es `ToolResultOutput | PromiseLike<ToolResultOutput>`, y `ToolResultOutput` es una unión (`text`, `json`, `execution-denied`, …).
+- **Cómo se nota:** `tsc` no deja leer `.type` ni `.value` directo en un test.
+- **Cómo se resuelve:** hacer `await` del resultado y comprobar `type === "text"` antes de leer `value`.
+- **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md).
+
+## Agentes y prompts
+
+### "Billones" no es "billions"
+
+- **Qué pasa:** en español, "billones" es un millón de millones. Un modelo que escribe en español a partir de datos en inglés puede traducir "billions" por "billones" y multiplicar la cifra por mil.
+- **Cómo se resuelve:** el prompt de Filings pide montos en "millones" o "miles de millones" y prohíbe "billones" (con un test). Además, la etiqueta y el valor exacto los pone el servidor, así que el error solo podría estar en el resumen.
+- **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md).
+
+### Una respuesta estructurada cortada por el tope de tokens falla entera
+
+- **Qué pasa:** si el modelo llega a `maxOutputTokens` a mitad del JSON, no hay objeto válido y la consulta termina en error, no en una respuesta parcial.
+- **Cómo se resuelve:** dimensionar el tope por el peor caso de la respuesta (en Filings, 36 datos citados entran en la mitad de 4096) y dejar lugar para el razonamiento del modelo.
+- **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md).
 
 ## Herramientas y caché
 

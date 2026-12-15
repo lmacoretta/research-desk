@@ -1,5 +1,5 @@
 import "server-only";
-import type { LanguageModel, ToolSet } from "ai";
+import type { InferToolOutput, LanguageModel, Tool, ToolSet } from "ai";
 import type { z } from "zod";
 
 import type { Clock } from "@/lib/tools/clock";
@@ -43,6 +43,17 @@ export type AgentLimits = {
   maxQuestionChars: number;
 };
 
+/**
+ * Lo que ve el modelo del output de una herramienta. El resultado completo
+ * sigue llegando a `toolResults`, al stream de UI y a la verificación.
+ */
+export type ModelView<T extends Tool> = (output: InferToolOutput<T>) => unknown;
+
+/** Proyecciones por herramienta; la que no está manda el output entero. */
+export type ModelViews<TOOLS extends ToolSet> = {
+  [NAME in keyof TOOLS]?: ModelView<TOOLS[NAME]>;
+};
+
 export type AgentDefinition<
   SOURCE extends AgentSource,
   TOOLS extends ToolSet,
@@ -66,6 +77,12 @@ export type AgentDefinition<
    * stream de UI los usa para mapear un input rechazado a un error tipado.
    */
   createInputSchemas: (now: Clock) => { [NAME in keyof TOOLS]: z.ZodType };
+  /**
+   * Opcional: la vista del output que recibe el modelo, por herramienta.
+   * Sirve cuando el resultado trae datos que solo necesita la verificación
+   * (los facts de la SEC de Filings). Sin ella, el modelo ve el output entero.
+   */
+  modelViews?: ModelViews<TOOLS>;
   modelOutput: {
     name: string;
     description: string;

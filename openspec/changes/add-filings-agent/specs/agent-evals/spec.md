@@ -99,6 +99,28 @@ El conjunto de evaluación del agente de Filings MUST derivarse de fixtures de c
 - **WHEN** se evalúa "¿Cuál fue el free cash flow de AMD el último trimestre?"
 - **THEN** pasa solo si la respuesta trae verificado el free cash flow del Q3 2026 (554.000.000 USD, flujo operativo 1.202.000.000 − capex 648.000.000, recalculado desde el fixture) con origen derivado, y ningún otro valor para esa celda
 
+### Requirement: Formato de montos en el resumen de Filings
+Cada caso de Filings MUST fallar si su resumen escribe un número con separadores en inglés (coma de miles o punto decimal), usa "billones", o escribe un monto de un millón o más con todas sus cifras en vez de "millones" o "miles de millones".
+
+#### Scenario: Separadores en inglés
+- **WHEN** el resumen de `sofi-revenue` dice "1,385.10 millones de USD"
+- **THEN** el caso falla por el formato, aunque el dato verificado sea correcto
+
+#### Scenario: Monto sin pasar a millones
+- **WHEN** el resumen de `elf-fiscal-quarter` dice "520.816.000 USD"
+- **THEN** el caso falla por el formato
+
+### Requirement: Números del resumen de Filings respaldados
+La verificación del servidor solo cubre los datos, no el resumen. Cada caso de Filings MUST fallar si un número de su resumen con unidad (porcentaje, millones, miles de millones o dólares) no coincide, dentro del redondeo con que está escrito, con el valor de un dato verificado o con uno de los dos valores comparados en un crecimiento verificado. Los años, las fechas y los números de período no se chequean.
+
+#### Scenario: Número respaldado
+- **WHEN** el resumen de `amd-revenue-yoy` dice "crecieron 44,68 % contra los 9.246 millones del Q3 2025"
+- **THEN** el chequeo del resumen pasa: 44,68 es el crecimiento verificado y 9.246 millones es su base
+
+#### Scenario: Número sin respaldo
+- **WHEN** el resumen de `amd-revenue-yoy` dice que los ingresos crecieron 4.131 millones, una resta que ningún dato verificado trae
+- **THEN** el caso falla y el motivo nombra el número sin respaldo
+
 ### Requirement: Fixtures que conservan las trampas
 Los fixtures de companyfacts MUST conservar la forma exacta de la SEC y, además de las etiquetas que usa el agente, los datos que reproducen las trampas conocidas: la etiqueta de ingresos por contratos de SOFI, los datos de formularios que no son 10-K ni 10-Q y los períodos repetidos como comparativos. Un test MUST fallar si un fixture regenerado deja de contenerlos.
 

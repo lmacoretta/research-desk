@@ -140,21 +140,21 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
 
 ## 6. Agente de Filings (`filings-agent`)
 
-- [ ] 6.1 Crear `lib/agents/filings/config.ts`, `prompt.ts` (terminología, solo GAAP, calendario fiscal, sin cálculos, crecimiento desde `growth` con interanual por defecto, períodos de `outsideWindow` explicados como fuera del historial, errores; free cash flow citado de la herramienta y aclarado como cálculo, no como dato reportado; inicio de la ventana tomado del resultado; fecha de referencia) y `output-schema.ts` (salida del modelo con `toolCallId`, `ticker`, `metric`, `periodKey`, `measure` y `value`; respuesta final con etiqueta, unidad, período, origen y fuente puestos por el servidor); verificar con tests:
+- [x] 6.1 Crear `lib/agents/filings/config.ts`, `prompt.ts` (terminología, solo GAAP, calendario fiscal, sin cálculos, crecimiento desde `growth` con interanual por defecto, períodos de `outsideWindow` explicados como fuera del historial, errores; free cash flow citado de la herramienta y aclarado como cálculo, no como dato reportado; inicio de la ventana tomado del resultado; fecha de referencia) y `output-schema.ts` (salida del modelo con `toolCallId`, `ticker`, `metric`, `periodKey`, `measure` y `value`; respuesta final con etiqueta, unidad, período, origen y fuente puestos por el servidor); verificar con tests:
   - el esquema rechaza campos extra y un `measure` fuera de `value`, `yoy` y `qoq`;
   - el prompt no contiene "ingreso neto" salvo en la regla que lo prohíbe
-- [ ] 6.2 Implementar `verify-sources.ts` de Filings sobre `verifyCitations`:
+- [x] 6.2 Implementar `verify-sources.ts` de Filings sobre `verifyCitations`:
   - celda con valor igual (`values[metric]` o `growth[metric][measure]`) → dato verificado con etiqueta en español y fuente con accn, formulario, presentación y fórmula; en un crecimiento, la fuente trae los dos operandos;
   - celda `unavailable` o `not_applicable` → `unavailable` con motivo fijo;
   - resto → "no verificado";
   - verificar con tests, incluido el margen bruto de SOFI citado con número, un valor de ingresos de SOFI que no coincide, el `yoy` de ingresos de AMD citado bien y mal, y un crecimiento `NON_POSITIVE_BASE` citado con número
-- [ ] 6.3 Crear la definición del agente (`id` `filings-agent`, trace `answer-filings-question`, herramientas, límites, `getFilingsModel`) y `ui-message.ts` (`FilingsUIMessage`); conectar `toModelView` de `lib/filings/tools.ts` para que el modelo vea la vista sin facts (hoy `citable` reemplaza cualquier `toModelOutput`: tiene que aceptar una proyección por herramienta, sin cambiar lo que ve el modelo de Market Data; ajuste de la sección 5 en la Decisión 10); verificar con un test de modelo simulado de `ai/test`:
+- [x] 6.3 Crear la definición del agente (`id` `filings-agent`, trace `answer-filings-question`, herramientas, límites, `getFilingsModel`) y `ui-message.ts` (`FilingsUIMessage`); conectar `toModelView` de `lib/filings/tools.ts` para que el modelo vea la vista sin facts (hoy `citable` reemplaza cualquier `toModelOutput`: tiene que aceptar una proyección por herramienta, sin cambiar lo que ve el modelo de Market Data; ajuste de la sección 5 en la Decisión 10); verificar con un test de modelo simulado de `ai/test`:
   - una consulta pasa por el harness;
   - devuelve una respuesta que valida contra el esquema;
   - el trace usa el nombre del agente;
   - el último paso corre sin herramientas
-- [ ] 6.4 Probar con el modelo real en modo fixtures (script de la sección 7 o test manual) las preguntas de ingresos de SOFI, Q4 de AMD, trimestre de ELF y crecimiento de los ingresos de AMD; ajustar el prompt solo si falla una regla del spec, anotando cada ajuste; verificar que las cuatro respuestas validan y tienen fuentes `fixture`
-- [ ] 6.5 Escribir `docs/learnings/add-filings-agent/6-agente-filings.md` (qué aporta el agente sobre el harness, verificación por celda, etiquetas generadas por código, reglas del prompt y ajustes); verificar el link en el README
+- [x] 6.4 Probar con el modelo real en modo fixtures (script de la sección 7 o test manual) las preguntas de ingresos de SOFI, Q4 de AMD, trimestre de ELF y crecimiento de los ingresos de AMD; ajustar el prompt solo si falla una regla del spec, anotando cada ajuste; verificar que las cuatro respuestas validan y tienen fuentes `fixture`
+- [x] 6.5 Escribir `docs/learnings/add-filings-agent/6-agente-filings.md` (qué aporta el agente sobre el harness, verificación por celda, etiquetas generadas por código, reglas del prompt y ajustes); verificar el link en el README
 
 ## 7. Exposición: endpoint y script (`filings-agent`)
 
@@ -166,7 +166,8 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
 
 - [ ] 8.1 Crear los 14 casos de Filings (Decisión 13, con `amd-free-cash-flow` de la Decisión 17.a) con fecha de referencia 2026-12-09 y valores esperados con referencia al fixture, y su `cases.test.ts`, que recalcula cada valor desde el JSON; verificar con `npm test`
 - [ ] 8.2 Crear los checks de Filings (herramientas con ticker, números por métrica, `periodKey` y `measure` con tolerancia y fuente `fixture`, origen esperado, ítems en `unavailable`, sin "no verificado", cada valor igual a su celda) con tests de función pura; verificar con `npm test`, incluidos un test de que una respuesta con 163.396.000 para SOFI falla el caso `sofi-revenue` y otro de que un `yoy` distinto de 44,68 % falla `amd-revenue-yoy`
-- [ ] 8.3 Correr 3 veces `npm run eval -- filings`; ajustar prompt o descripciones del esquema solo ante fallas, sin tocar los checks para que pasen; verificar el criterio de aceptación (3/3 en `amd-q4-eps`, `sofi-gross-margin`, `non-gaap-segment` y `unknown-ticker`; ≥2/3 en el resto) y revisar a mano que el resumen de `sofi-net-income-term` aclara la métrica en las 3 corridas
+- [ ] 8.2b Crear los dos checks del `summary` de Filings (Decisión 13, agregados tras la 6.4): formato de montos en español y cada número con unidad respaldado por un dato verificado o un operando de un crecimiento verificado; verificar con tests de función pura con los textos de la 6.4 y de los escenarios del spec: fallan "1,385.10 millones", "44.68%", "520.816.000 USD", "billones" y "crecieron 4.131 millones"; pasan "1.385,1 millones", "13,38 miles de millones" (dentro del redondeo de 13.377 millones), "44,68 % contra los 9.246 millones del Q3 2025" e ignora "Q2 del año fiscal 2027 (1 de julio al 30 de septiembre de 2026)"
+- [ ] 8.3 Correr 3 veces `npm run eval -- filings`; ajustar prompt o descripciones del esquema solo ante fallas, sin tocar los checks para que pasen; si fallan los checks del `summary` (8.2b), frenar y proponer la corrección al usuario antes de tocar el prompt; verificar el criterio de aceptación (3/3 en `amd-q4-eps`, `sofi-gross-margin`, `non-gaap-segment` y `unknown-ticker`; ≥2/3 en el resto) y revisar a mano que el resumen de `sofi-net-income-term` aclara la métrica en las 3 corridas
 - [ ] 8.4 Escribir `docs/learnings/add-filings-agent/8-evals-filings.md` (casos y la trampa que cubre cada uno, resultados de las 3 corridas, ajustes); verificar el link en el README
 
 ## 9. Verificación integral

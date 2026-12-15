@@ -2,6 +2,7 @@ import "server-only";
 import {
   isStepCount,
   Output,
+  type InferToolOutput,
   type LanguageModel,
   type Tool,
   type ToolSet,
@@ -11,6 +12,8 @@ import { STEP_LIMIT_NOTICE } from "@/lib/agents/core/prompt";
 import type {
   AgentDefinition,
   AgentSource,
+  ModelView,
+  ModelViews,
 } from "@/lib/agents/core/definition";
 
 /*
@@ -46,26 +49,34 @@ import type {
  * hacia la UI y la verificación de fuentes siguen usando el resultado
  * original. Vive en el harness y no en las herramientas porque la cita es
  * una necesidad de los agentes, no de las fuentes de datos.
+ *
+ * `view` es una proyección opcional del output: lo que el modelo necesita
+ * para responder y citar, sin lo que solo usa la verificación (los facts de
+ * la SEC de Filings son el 85 % del peso). Sin `view`, el texto es el mismo
+ * que antes de agregarla: Market Data no declara ninguna.
  */
-export function citable<T extends Tool>(tool: T): T {
+export function citable<T extends Tool>(tool: T, view?: ModelView<T>): T {
   return {
     ...tool,
     // Texto con JSON: es lo mismo que el SDK le manda al modelo por defecto
     // para un resultado `json`, sin exigir que `output` se tipe como JSONValue.
-    toModelOutput: ({ toolCallId, output }: { toolCallId: string; output: unknown }) => ({
+    toModelOutput: ({ toolCallId, output }: { toolCallId: string; output: InferToolOutput<T> }) => ({
       type: "text" as const,
-      value: JSON.stringify({ toolCallId, result: output }),
+      value: JSON.stringify({ toolCallId, result: view ? view(output) : output }),
     }),
   };
 }
 
-/** `citable` aplicado a cada herramienta, conservando el tipo del conjunto. */
-export function citableTools<TOOLS extends ToolSet>(tools: TOOLS): TOOLS {
+/** `citable` aplicado a cada herramienta, con su proyección si la tiene. */
+export function citableTools<TOOLS extends ToolSet>(
+  tools: TOOLS,
+  views: ModelViews<TOOLS> = {},
+): TOOLS {
   const wrapped = { ...tools };
   for (const name of Object.keys(tools)) {
     if (Object.hasOwn(tools, name)) {
       const key: keyof TOOLS = name;
-      wrapped[key] = citable(tools[key]);
+      wrapped[key] = citable(tools[key], views[key]);
     }
   }
   return wrapped;
@@ -142,5 +153,5 @@ export function createAgentTools<
   definition: AgentDefinition<SOURCE, TOOLS, MODEL_OUTPUT, ANSWER>,
   { source, referenceDate }: CreateAgentOptions<SOURCE>,
 ): TOOLS {
-  return citableTools(definition.createTools(source, () => referenceDate));
+  return citableTools(definition.createTools(source, () => referenceDate), definition.modelViews);
 }

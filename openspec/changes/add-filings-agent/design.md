@@ -400,7 +400,21 @@ Alternativa: que el modelo escriba la etiqueta, como en Market Data. Se descarta
   - `origin` esperado;
   - ítems esperados en `unavailable`, con motivo del modelo o del servidor según el caso;
   - ningún "no verificado";
-  - cada valor de `dataPoints` es igual a la celda que cita.
+  - cada valor de `dataPoints` es igual a la celda que cita;
+  - **formato de los montos en `summary`** (agregado tras la 6.4, pedido por el usuario el 2026-12-15);
+  - **cada número del `summary` respaldado por un dato verificado** (ídem).
+- **Por qué los dos checks del `summary`.** La verificación de la Decisión 11 solo mira `dataPoints`: el `summary` es texto libre y puede traer un número que ningún dato respalda, o uno bien copiado pero mal escrito. En la prueba con el modelo real (6.4) aparecieron "1,385.10 millones" (separadores en inglés), "44.68%" (punto decimal) y "520.816.000 USD" (sin pasar a millones, aunque el prompt lo pide). Los tres valores eran correctos; el problema es cómo los lee un usuario en español. Los dos checks son funciones puras sobre `summary` y `dataPoints`, y se aplican a todos los casos de Filings (todas las preguntas son en español).
+- **Check de formato.** Falla si el `summary` tiene:
+  - un número con separadores en inglés: coma de miles (`1,385` o `1,385.10`) o punto decimal (`44.68`, `0.54`). En español el punto solo agrupa de a tres cifras y el decimal va con coma (`1.385,1`, `44,68 %`);
+  - "billón" o "billones";
+  - un monto de un millón o más escrito con todas sus cifras (`520.816.000` o `520816000`), en vez de "millones" o "miles de millones".
+- **Check de respaldo.** Cada número del `summary` con unidad tiene que coincidir con un número verificado:
+  - **Qué se lee:** los números seguidos de `%`, "millones", "miles de millones", "USD" o "dólares", o precedidos de `$`/`US$`, más cualquier número con coma decimal. La escala se aplica antes de comparar: 1.385,1 millones = 1.385.100.000.
+  - **Qué se ignora:** los enteros sin unidad, que son años, días de una fecha, números de trimestre o conteos ("FY2027", "Q2", "30 de septiembre de 2026", "4 trimestres"). Un monto grande sin unidad ya lo atrapa el check de formato.
+  - **Contra qué se compara:** el `value` de los datos verificados y, en un crecimiento verificado, los dos valores de `source.operands` (así "contra 9.246 millones del Q3 2025" queda respaldado).
+  - **Tolerancia:** media unidad de la última cifra escrita, en la escala del número. "13.377 millones" acepta ±0,5 M; "13,38 miles de millones" acepta ±5 M; "44,68 %" acepta ±0,005.
+  - **Qué atrapa:** un número inventado o recordado, y una cuenta del modelo que no está en ninguna celda (por ejemplo, la diferencia "crecieron 4.131 millones"), que el prompt ya prohíbe.
+- **Si alguno de los dos falla en la 8.3,** se propone la corrección al usuario antes de tocar el prompt. Las opciones son distintas según la causa: una regla de prompt más explícita, un ejemplo de formato, o formatear los números del `summary` en el servidor con marcadores como los de Market Data. Los checks no se aflojan para que pasen.
 
 ### 14. Exposición del agente sin router — **decidido: B**
 
