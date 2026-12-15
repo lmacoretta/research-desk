@@ -7,5 +7,6 @@
 - [4. Normalización de companyfacts](4-normalizacion.md) (incluye la 4b: validación amplia, free cash flow y ventana móvil)
 - [5. Herramienta `getFinancials`](5-herramienta-getfinancials.md)
 - [6. Agente de Filings](6-agente-filings.md)
+- 7. Endpoint y script: documentado en la guía del harness, [Cómo un agente se expone como endpoint](../../guias/como-funciona-el-harness.md#cómo-un-agente-se-expone-como-endpoint)
 
 Trampas que pueden repetirse en otros cambios: [hallazgos.md](../hallazgos.md).

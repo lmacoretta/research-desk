@@ -38,6 +38,13 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Cómo se resuelve:** hacer `await` del resultado y comprobar `type === "text"` antes de leer `value`.
 - **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md).
 
+### El stream de UI lleva metadata del proveedor
+
+- **Qué pasa:** los chunks `tool-input-*` que salen al cliente traen `providerMetadata` del gateway (por ejemplo, un `itemId` de OpenAI). El filtro de `core/ui-stream.ts` quita el texto y redacta los errores, pero no toca esa metadata.
+- **Cómo se nota:** aparece en un `curl` al endpoint. Hoy no lleva claves ni datos del usuario.
+- **Cómo se resuelve:** por ahora, nada. Si algún proveedor empieza a mandar algo sensible ahí, se filtra en `finishAgentUIStream`, que ya ve todos los chunks.
+- **Dónde:** [guía del harness, endpoint](../guias/como-funciona-el-harness.md#cómo-un-agente-se-expone-como-endpoint).
+
 ## Agentes y prompts
 
 ### "Billones" no es "billions"
@@ -51,6 +58,13 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Qué pasa:** si el modelo llega a `maxOutputTokens` a mitad del JSON, no hay objeto válido y la consulta termina en error, no en una respuesta parcial.
 - **Cómo se resuelve:** dimensionar el tope por el peor caso de la respuesta (en Filings, 36 datos citados entran en la mitad de 4096) y dejar lugar para el razonamiento del modelo.
 - **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md).
+
+### El modelo mezcla el formato de números en español e inglés
+
+- **Qué pasa:** aunque el prompt pide formato en español, el `summary` de Filings sale a veces con separadores en inglés: "13,377 millones" o "44.68%". En la misma corrida, otra respuesta escribió "13.377 millones" bien. Varía entre consultas.
+- **Cómo se nota:** en las corridas del script (sección 7), con fixtures y en vivo. Los datos verificados no se ven afectados, porque los escribe el servidor.
+- **Cómo se resuelve:** lo mide el check de formato del `summary` (tarea 8.2b). Si falla en las evals, la corrección se propone antes de tocar el prompt (Decisión 13).
+- **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md) y [guía del harness](../guias/como-funciona-el-harness.md#probar-un-agente-sin-el-endpoint-scriptstry-filings-agentts).
 
 ## Herramientas y caché
 
@@ -82,7 +96,29 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Cómo se resuelve:** el esquema solo rechaza lo imposible, y el caso dudoso se decide con el dataset, que conoce el cierre real de cada año.
 - **Dónde:** [add-filings-agent, sección 5](add-filings-agent/5-herramienta-getfinancials.md).
 
+## Next.js
+
+### Un route handler no se puede testear directo si usa `after`
+
+- **Qué pasa:** un archivo `route.ts` de `app/` solo puede exportar los métodos HTTP y su configuración. Además, `after` de `next/server` lanza "`after` was called outside a request scope" si se llama fuera de un request, como en un test con `node:test`.
+- **Cómo se nota:** un test que importa el `POST` de `app/api/.../route.ts` y le manda un `Request` falla antes de llegar al handler.
+- **Cómo se resuelve:** el handler se arma con una fábrica en `lib/` (`createFilingsRoute`) que acepta `run` y `scheduleAfterResponse`. La ruta queda en `export const POST = createFilingsRoute()`, y los tests usan la fábrica con sus reemplazos.
+- **Dónde:** [guía del harness, endpoint](../guias/como-funciona-el-harness.md#el-archivo-de-la-ruta-es-una-línea).
+
 ## Entorno
+
+### `FILINGS_SOURCE` sin definir es `live`
+
+- **Qué pasa:** el valor por defecto de `FILINGS_SOURCE` es `live`. Si `.env.local` no lo define, `next dev` le pregunta a la SEC en cada consulta al endpoint de Filings.
+- **Cómo se resuelve:** para probar sin red, `FILINGS_SOURCE=fixtures` en `.env.local`. Para una corrida puntual en vivo, la variable del shell (ver el hallazgo siguiente).
+- **Dónde:** [guía del harness, endpoint](../guias/como-funciona-el-harness.md#el-stream-qué-ve-el-cliente).
+
+### `--env-file` no pisa las variables del shell
+
+- **Qué pasa:** con `node --env-file=.env.local` (o `tsx`, que lo pasa), una variable que ya está en el entorno del proceso gana sobre la del archivo.
+- **Cómo se nota:** `FILINGS_SOURCE=live npx tsx --env-file=.env.local ...` corre en vivo aunque `.env.local` diga `fixtures`.
+- **Cómo se resuelve:** se usa a propósito para cambiar una variable en una sola corrida sin editar `.env.local`. Al revés, si una variable "no toma" el valor del archivo, revisar si está exportada en el shell.
+- **Dónde:** [guía del harness, script](../guias/como-funciona-el-harness.md#probar-un-agente-sin-el-endpoint-scriptstry-filings-agentts).
 
 ### `tsx` con `await` de nivel superior
 

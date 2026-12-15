@@ -158,9 +158,10 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
 
 ## 7. Exposición: endpoint y script (`filings-agent`)
 
-- [ ] 7.1 Crear `app/api/agents/filings/route.ts` con `createAgentRoute` y la definición de Filings; verificar con un test del route (400 sin invocar el modelo, 500 genérico si falta `MODEL_FILINGS`) y con `next dev` y un `curl` en modo fixtures, que muestra en el stream la parte `tool-getFinancials` y al final `data-answer`
-- [ ] 7.2 Crear `scripts/try-filings-agent.ts` (pregunta por argumento, imprime pasos y respuesta, fuente según `FILINGS_SOURCE`); verificar corriéndolo en modo fixtures y una vez en vivo contra la SEC, comprobando que en vivo el log no muestra el User-Agent y que la segunda pregunta por la misma empresa no repite el pedido
-- [ ] 7.3 Escribir `docs/learnings/add-filings-agent/7-endpoint-y-script.md`; verificar el link en el README
+- [x] 7.1 Crear `app/api/agents/filings/route.ts` con `createAgentRoute` y la definición de Filings; verificar con un test del route (400 sin invocar el modelo, 500 genérico si falta `MODEL_FILINGS`) y con `next dev` y un `curl` en modo fixtures, que muestra en el stream la parte `tool-getFinancials` y al final `data-answer`
+- [x] 7.2 Crear `scripts/try-filings-agent.ts` (pregunta por argumento, imprime pasos y respuesta, fuente según `FILINGS_SOURCE`); verificar corriéndolo en modo fixtures y una vez en vivo contra la SEC, comprobando que en vivo el log no muestra el User-Agent y que la segunda pregunta por la misma empresa no repite el pedido
+- [x] 7.3 Escribir `docs/learnings/add-filings-agent/7-endpoint-y-script.md`; verificar el link en el README
+  - Nota (pedido del usuario el 2026-12-15): en lugar de `7-endpoint-y-script.md`, se actualizó `docs/guias/como-funciona-el-harness.md` con la sección "Cómo un agente se expone como endpoint" (`createAgentRoute`, el recorrido del request, el stream con la parte `tool-getFinancials` y `data-answer` al final) y un párrafo sobre `scripts/try-filings-agent.ts`. El README de esta carpeta enlaza esa sección, y lo encontrado se sumó a `docs/learnings/hallazgos.md`.
 
 ## 8. Evals de Filings (`agent-evals`)
 

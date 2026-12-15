@@ -124,6 +124,8 @@ export function createFilingsInputSchemas(now: Clock = systemClock) {
   return { getFinancials: createFinancialsInputSchema(now) };
 }
 
+export type FilingsInputSchemas = ReturnType<typeof createFilingsInputSchemas>;
+
 // --- Caché -----------------------------------------------------------------------
 
 /** Lo que la caché guarda por empresa y ventana. */
