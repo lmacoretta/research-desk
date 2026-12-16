@@ -2,7 +2,7 @@
 
 ## Why
 
-Research Desk hoy solo responde sobre precios y métricas TTM de Finnhub. Falta el segundo pilar del análisis: los estados contables (ingresos, ganancias, márgenes, flujo de caja, EPS, acciones) por trimestre y por año, tomados de la fuente primaria, que es la SEC. La exploración de `companyfacts` (`docs/learnings/add-filings-agent/0-exploracion-xbrl.md`) mostró que estos datos tienen trampas que no dan error: etiquetas distintas según la empresa (SOFI), un Q4 que no se reporta, EPS que no se puede restar, años fiscales que no son calendario (ELF). Por eso el agente necesita normalización en código y la misma verificación de fuentes que Market Data.
+Research Desk hoy solo responde sobre precios y métricas TTM de Finnhub. Falta el segundo pilar del análisis: los estados contables (ingresos, ganancias, márgenes, flujo de caja, EPS, acciones) por trimestre y por año, tomados de la fuente primaria, que es la SEC. La exploración de `companyfacts` (hoy en `docs/guias/como-funciona-filings-sec.md`) mostró que estos datos tienen trampas que no dan error: etiquetas distintas según la empresa (SOFI), un Q4 que no se reporta, EPS que no se puede restar, años fiscales que no son calendario (ELF). Por eso el agente necesita normalización en código y la misma verificación de fuentes que Market Data.
 
 Es también el momento de separar la maquinaria común de los agentes. Market Data resolvió problemas que Filings va a volver a tener: el loop con límites, la cita del `toolCallId`, la verificación, el tracing, el streaming y las evals. Copiarlos dejaría dos implementaciones que se separan con el tiempo, justo antes del cambio del router, que va a sumar más agentes.
 

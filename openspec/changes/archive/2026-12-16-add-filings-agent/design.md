@@ -9,7 +9,7 @@
   - `route.ts`: `correlationId`, 400/500 genéricos, `after(forceFlush)`.
   - `log.ts`, `request.ts` y `scripts/eval.ts`: el runner, el guard de red y el reporte.
 - `lib/market-data/schemas.ts` y `errors.ts` definen cosas que no son de Finnhub: los códigos de error de herramienta, el formato de ticker y el reloj. Filings los necesita igual.
-- La exploración (`docs/learnings/add-filings-agent/0-exploracion-xbrl.md`) fija los hechos sobre los datos: etiquetas por empresa, duraciones por formulario, Q4 sin 10-Q, EPS no restable, `fy`/`fp` del documento y años fiscales de ELF y AMD. Los números de los escenarios salen de ahí, con datos bajados el 2026-12-09.
+- La exploración de companyfacts (hoy en `docs/guias/como-funciona-filings-sec.md`) fija los hechos sobre los datos: etiquetas por empresa, duraciones por formulario, Q4 sin 10-Q, EPS no restable, `fy`/`fp` del documento y años fiscales de ELF y AMD. Los números de los escenarios salen de ahí, con datos bajados el 2026-12-09.
 - No hay cliente de Postgres instalado: usar Neon como caché implicaría una dependencia nueva.
 - La app no está desplegada, así que todo corre en `next dev` y en scripts locales.
 - `gh` no está instalado en el entorno: el issue #1 se interpreta con `npm audit`, que hoy marca `cross-spawn` 7.0.6 como crítico (tres avisos en Windows, corregidos desde 7.1.1).

@@ -26,7 +26,7 @@ function periodOf(ticker: FixtureTicker, periodKey: string): NormalizedPeriod {
 
 type RevenueRow = [periodKey: string, start: string, end: string, revenue: number, origin: "reported" | "derived"];
 
-/** Tabla "Ingresos de los últimos 4 trimestres" de docs/learnings/add-filings-agent/0-exploracion-xbrl.md. */
+/** Ingresos de los últimos 4 trimestres, validados a mano contra companyfacts de la SEC en la exploración (datos del 2026-12-09). */
 const VALIDATED_REVENUE: Record<FixtureTicker, RevenueRow[]> = {
   AMD: [
     ["FY2025-Q4", "2025-09-28", "2025-12-27", 10_270_000_000, "derived"],

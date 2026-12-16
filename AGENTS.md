@@ -40,17 +40,15 @@ Si una tarea no sale después de dos intentos, o la solución empieza a requerir
 
 - No hagas commits ni push salvo que te lo pida explícitamente. Trabajá cada sección de tasks.md completa sin commitear; al terminarla, mostrame un resumen de qué cambió y frená hasta que la revise. Cuando la apruebe, hacé un único commit con toda la sección.
 
-### Documentación de aprendizaje
-
-Al terminar cada sección de `tasks.md` (por ejemplo, "2. Herramientas de market data"), crear un solo archivo `docs/learnings/<change>/<n>-<tema>.md` que cubra la sección completa, sin separar por subtarea. En español, en primera persona y breve:
-
-- **Qué se hizo:** qué se construyó en la sección y los archivos principales.
-- **Conceptos clave:** qué es cada concepto nuevo, para qué sirve y por qué se usó acá.
-- **Decisiones:** qué alternativas había y por qué se eligió esta.
-- **Problemas:** qué salió mal o no era obvio, y cómo se resolvió.
-- **Para recordar:** una o dos ideas clave.
-
-Actualizar `docs/learnings/<change>/README.md` con un link a cada archivo. No incluir secretos, claves ni valores de variables de entorno.
+## Documentación
+- No crees archivos de learnings por sección ni por cambio.
+- La documentación vive en docs/guias/, organizada por tema general del sistema (el harness, las evals, los datos de la SEC, el tracing, la seguridad, la UI…), no por cambio ni por sección.
+- Al planear un cambio, la última sección de tasks.md es "Documentación": revisar qué guías hay que actualizar o crear según lo que cambió.
+- En esa sección, primero proponeme qué guías se tocan y el índice de cada guía nueva, y frená hasta que lo apruebe. Después escribilas.
+- Cada guía explica cómo funciona esa parte hoy: palabras simples, código real del repo, qué entra y qué sale de cada pieza, y una sección final "Para recordar". El estilo de referencia es docs/guias/como-funciona-filings-sec.md. Verificá el código y los números contra el repo; las decisiones salen del design.md del cambio.
+- Si una guía cambia, se actualiza en el lugar: no se agregan secciones de "antes" y "después".
+- Cada guía nueva se suma a docs/guias/README.md.
+- Si en el cambio apareció un problema que sirve como anécdota para un post o una entrevista, proponeme agregarlo a docs/learnings/hallazgos.md.
 
 ## Convenciones
 
