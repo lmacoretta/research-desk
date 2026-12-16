@@ -145,7 +145,7 @@ describe("POST /api/agents/filings (7.1)", () => {
                 type: "text-delta",
                 id: "answer",
                 delta: JSON.stringify({
-                  summary: "AMD facturó 13.377 millones de USD en el Q3 2026.",
+                  summary: "AMD facturó {d1} en el Q3 2026.",
                   dataPoints: [
                     {
                       toolCallId: "call-amd",
@@ -154,6 +154,7 @@ describe("POST /api/agents/filings (7.1)", () => {
                       periodKey: "FY2026-Q3",
                       measure: "value",
                       value: 13_377_000_000,
+                      key: "d1",
                     },
                   ],
                   unavailable: [],

@@ -50,7 +50,7 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 ### "Billones" no es "billions"
 
 - **Qué pasa:** en español, "billones" es un millón de millones. Un modelo que escribe en español a partir de datos en inglés puede traducir "billions" por "billones" y multiplicar la cifra por mil.
-- **Cómo se resuelve:** el prompt de Filings pide montos en "millones" o "miles de millones" y prohíbe "billones" (con un test). Además, la etiqueta y el valor exacto los pone el servidor, así que el error solo podría estar en el resumen.
+- **Cómo se resuelve:** desde la 8.3, los números del resumen de Filings los escribe el servidor (marcadores `{d1}`), siempre en "millones". El check de formato del `summary` sigue rechazando "billones" como red de seguridad.
 - **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md).
 
 ### Una respuesta estructurada cortada por el tope de tokens falla entera
@@ -63,8 +63,36 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 
 - **Qué pasa:** aunque el prompt pide formato en español, el `summary` de Filings sale a veces con separadores en inglés: "13,377 millones" o "44.68%". En la misma corrida, otra respuesta escribió "13.377 millones" bien. Varía entre consultas.
 - **Cómo se nota:** en las corridas del script (sección 7), con fixtures y en vivo. Los datos verificados no se ven afectados, porque los escribe el servidor.
-- **Cómo se resuelve:** lo mide el check de formato del `summary` (tarea 8.2b). Si falla en las evals, la corrección se propone antes de tocar el prompt (Decisión 13).
-- **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md) y [guía del harness](../guias/como-funciona-el-harness.md#probar-un-agente-sin-el-endpoint-scriptstry-filings-agentts).
+- **Cómo se nota:** en la primera corrida de evals, 11 de 14 casos fallaron el check de formato del `summary`.
+- **Cómo se resuelve:** el modelo ya no escribe los dígitos. Pone un marcador por dato (`{d1}`, `{d1.current}`), y el servidor lo reemplaza por el valor verificado, formateado en español (`formatSpanishValue`). Pedirlo mejor en el prompt no alcanzaba: era probabilístico.
+- **Dónde:** [add-filings-agent, sección 6](add-filings-agent/6-agente-filings.md), [guía de evals](../guias/como-funcionan-las-evals.md) y la Decisión 18 del design.
+
+### El modelo usa el año calendario como año fiscal
+
+- **Qué pasa:** ante "julio a septiembre de 2026" de una empresa cuyo año fiscal cierra en marzo, el modelo pide `fiscalYear: 2026` y cita el Q2 de ese año fiscal (julio a septiembre de 2025).
+- **Cómo se nota:** con la regla ya escrita en el prompt, `elf-fiscal-quarter` siguió fallando.
+- **Cómo se resuelve:** la regla se escribe donde el modelo decide: en la descripción del parámetro `fiscalYear`, con el ejemplo de un año que cierra en marzo y la sugerencia de pedir con `null` y `limit` y elegir por `start` y `end`. Con eso pasó 3 de 3.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md) y la Decisión 18 del design.
+
+### Un modelo chico agrega "contexto" que nadie pidió
+
+- **Qué pasa:** ante una pregunta solo de métricas no-GAAP o por segmento, `gpt-5-4-mini` lista bien lo que no está, pero igual pide y cita los ingresos totales "como contexto".
+- **Cómo se nota:** `non-gaap-segment` falló 0 de 3 después de tres redacciones (prompt, descripción de la herramienta, descripción de `dataPoints`).
+- **Cómo se resuelve:** antes de una cuarta redacción, comparar modelos con las mismas evals, pasando `MODEL_FILINGS` en el shell. `gpt-5-4`, `gpt-6-sol` y `gpt-6-1-terra` pasaron 3 de 3 sin tocar el prompt.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md) y la Decisión 15 del design.
+
+### Un check que pasa no garantiza el término
+
+- **Qué pasa:** el prompt prohíbe "ingreso neto", pero en una corrida `gpt-6-sol` escribió "La ganancia neta (ingreso neto)": usó el término prohibido como aclaración.
+- **Cómo se nota:** el check de `sofi-net-income-term` pasó, porque mira la cita (`netIncome`), no las palabras del resumen. Solo la revisión a mano de las 3 corridas lo encontró.
+- **Cómo se resuelve:** por ahora, la revisión a mano que pide la 8.3. Un check determinista que busque "ingreso neto" en el `summary` lo atraparía siempre.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md) y la Decisión 15 del design.
+
+### Lo que cambia en el prompt va al final
+
+- **Qué pasa:** la caché de prompts del proveedor reutiliza solo el **prefijo** idéntico. Una línea que cambia (la fecha de referencia) arriba de todo invalida todo lo que viene después.
+- **Cómo se resuelve:** en Filings, la línea de la fecha va al final de las instrucciones y un test comprueba que todo lo anterior es igual para cualquier día. La fecha es solo día (sin hora), así que cambia una vez por día. En las evals no se nota, porque la fecha es fija.
+- **Dónde:** `lib/agents/filings/prompt.ts`. Market Data todavía la tiene arriba.
 
 ## Herramientas y caché
 
@@ -125,3 +153,67 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Qué pasa:** sin `"type": "module"` en `package.json`, un `.ts` suelto compila a CommonJS y falla con "Top-level await is currently not supported".
 - **Cómo se resuelve:** usar la extensión `.mts` para scripts temporales, o envolver el código en una función `async`.
 - **Dónde:** [add-filings-agent, sección 5](add-filings-agent/5-herramienta-getfinancials.md).
+
+## Evals, gateway y Langfuse
+
+### Langfuse Cloud ya no tiene `GET /api/public/traces`
+
+- **Qué pasa:** el endpoint de traces devuelve 410 desde el 2026-11-16.
+- **Cómo se resuelve:** usar `GET /api/public/v2/observations`, con `fields` (`core,basic,io,usage,model`), `fromStartTime`, `toStartTime` y `environment=eval`. La traza de una consulta es su observación raíz (`answer-filings-question`), y cada llamada al modelo es una observación `GENERATION` con su uso de tokens.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md).
+
+### El gateway nombra el modelo con el prefijo `system.ai.`
+
+- **Qué pasa:** en Langfuse, las generaciones llegan como `system.ai.gpt-6-sol`, no como `gpt-6-sol`. Un modelo cargado con el patrón `(?i)^(gpt-6-sol)$` no coincide, y el costo queda en 0.
+- **Cómo se nota:** la generación tiene uso de tokens pero `costDetails` vacío.
+- **Cómo se resuelve:** un patrón que acepte el prefijo, como el que ya funciona para el mini: `(?i)^(system\.ai\.)?gpt-6-sol$`. Langfuse calcula el costo al recibir la generación: cambiar el modelo no corrige las anteriores.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md).
+
+### Cada modelo informa tipos de uso distintos
+
+- **Qué pasa:** `gpt-6-sol` informa `input`, `input_cached_tokens`, `input_cache_creation` (lo que escribe en la caché) y `output`, pero no `output_reasoning_tokens`. `gpt-5-4` y el mini no informan `input_cache_creation`.
+- **Cómo se nota:** un precio sin `input_cache_creation` cobra 0 por cerca del 11 % de la entrada de una corrida.
+- **Cómo se resuelve:** antes de cargar el precio, mirar qué claves trae `usageDetails` en una generación real del modelo y ponerle precio a cada una.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md).
+
+### La caché de una corrida "fría" es más baja
+
+- **Qué pasa:** la primera corrida después de un rato (o de cambiar el prompt) escribe la caché; las siguientes la leen.
+- **Cómo se nota:** con `gpt-6-sol`, la primera de tres corridas seguidas leyó de la caché el 88,5 % de la entrada, y la segunda y la tercera, el 91,6 % y el 92,3 %.
+- **Cómo se resuelve:** comparar una corrida fría con otra fría, no con el promedio de varias seguidas.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md).
+
+### Un ID de modelo mal escrito falla en todos los casos, sin tokens
+
+- **Qué pasa:** `MODEL_FILINGS` con un ID que el gateway no conoce pasa la validación de `lib/env.ts` (solo exige que no esté vacío). El gateway responde 400 `unknown model`.
+- **Cómo se nota:** la corrida da 0/14 con 0 tokens, y cada caso dice `AI_NoOutputGeneratedError`. La causa real está más arriba en el log, en la etapa `model`.
+- **Cómo se resuelve:** corregir el ID. Para confirmarlo, listar los modelos con `GET <gateway>/v1/models`.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md).
+
+## TypeScript y JavaScript
+
+### Sin grupos con nombre en las regex
+
+- **Qué pasa:** el `tsconfig` tiene `target: ES2017`, y los grupos con nombre (`(?<name>...)`) son de ES2018.
+- **Cómo se nota:** `tsc` falla con TS1503.
+- **Cómo se resuelve:** grupos posicionales. Los lookbehind (`(?<!...)`) sí andan, porque son del motor y no de la sintaxis que chequea `tsc`.
+- **Dónde:** `evals/filings/summary-checks.ts`.
+
+### Un mapa de conjuntos genéricos necesita funciones
+
+- **Qué pasa:** `{ "market-data": suiteA, filings: suiteB }` tiene tipo `EvalSuite<A> | EvalSuite<B>`, y `runSuite(SUITES[agent])` no compila, porque TypeScript no infiere un genérico desde una unión.
+- **Cómo se resuelve:** guardar funciones que ya llaman con su tipo: `{ filings: () => runSuite(filingsEvalSuite) }`.
+- **Dónde:** `scripts/eval.ts`.
+
+### `String.replace` interpreta `$` en el reemplazo
+
+- **Qué pasa:** en el texto de reemplazo, `$&`, `` $` `` y `$'` insertan partes del texto original. Un reemplazo con código Markdown (comillas invertidas después de un `$`) corrompió un archivo.
+- **Cómo se resuelve:** `split(a).join(b)` o una función como reemplazo (`replace(a, () => b)`), que no interpreta `$`.
+- **Dónde:** edición de `design.md` en la 8.3.
+
+### `Intl.NumberFormat("es-ES")` no agrupa los números de 4 cifras
+
+- **Qué pasa:** en español, la convención es no separar los miles con 4 cifras (`1385`), y `Intl` la sigue.
+- **Cómo se nota:** "1385,1 millones" en vez de "1.385,1 millones".
+- **Cómo se resuelve:** `formatSpanishValue` agrupa a mano, siempre de a tres.
+- **Dónde:** `lib/agents/filings/format.ts` y la Decisión 18 del design.

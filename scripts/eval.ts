@@ -1,5 +1,6 @@
 import { installNetworkGuard } from "@/evals/core/network-guard";
 import { runSuite, type SuiteReport } from "@/evals/core/runner";
+import { filingsEvalSuite } from "@/evals/filings/suite";
 import { marketDataEvalSuite } from "@/evals/market-data/suite";
 import { forceFlush, setupTracing } from "@/lib/observability/tracing";
 
@@ -8,6 +9,7 @@ import { forceFlush, setupTracing } from "@/lib/observability/tracing";
  *
  *   npm run eval                  # todos los agentes
  *   npm run eval -- market-data   # un solo agente
+ *   npm run eval -- filings
  *
  * - Cada agente aporta su conjunto (`evals/<agente>/suite.ts`) con sus casos,
  *   su fuente de fixtures y su fecha de referencia. El loop, la tabla y los
@@ -24,7 +26,8 @@ import { forceFlush, setupTracing } from "@/lib/observability/tracing";
  */
 
 const SUITES = {
-  "market-data": marketDataEvalSuite,
+  "market-data": () => runSuite(marketDataEvalSuite),
+  filings: () => runSuite(filingsEvalSuite),
 } as const;
 
 type AgentName = keyof typeof SUITES;
@@ -55,7 +58,7 @@ async function main(): Promise<void> {
 
   const suiteReports: SuiteReport[] = [];
   for (const agent of agents) {
-    suiteReports.push(await runSuite(SUITES[agent]));
+    suiteReports.push(await SUITES[agent]());
   }
 
   if (suiteReports.length > 1) {

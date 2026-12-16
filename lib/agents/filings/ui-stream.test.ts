@@ -58,7 +58,7 @@ function answerStep(answer: unknown): StreamResult {
 }
 
 const VERIFIED_ANSWER = {
-  summary: "AMD facturó 13.377 millones de USD en el Q3 2026.",
+  summary: "AMD facturó {d1} en el Q3 2026.",
   dataPoints: [
     {
       toolCallId: "call-amd",
@@ -67,6 +67,7 @@ const VERIFIED_ANSWER = {
       periodKey: "FY2026-Q3",
       measure: "value",
       value: 13_377_000_000,
+      key: "d1",
     },
   ],
   unavailable: [],

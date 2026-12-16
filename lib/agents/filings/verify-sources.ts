@@ -8,6 +8,7 @@ import {
   verifyCitations,
   type CellRead,
 } from "@/lib/agents/core/verify";
+import { formatSpanishValue } from "@/lib/agents/filings/format";
 import { citationLabel, dataPointLabel } from "@/lib/agents/filings/labels";
 import type {
   FilingsAnswer,
@@ -51,6 +52,10 @@ import {
  *
  * El harness pone el índice de resultados `ok: true`, el chequeo del ticker,
  * la comparación exacta y la lista de no obtenidos sin duplicados.
+ *
+ * Después, el resumen: cada marcador `{key}` se reemplaza por el valor del
+ * dato verificado con esa `key`, formateado en español (Decisión 18). Un
+ * marcador sin dato verificado queda "(no disponible)".
  */
 
 export const NOT_REPORTED_REASON = "la empresa no lo reporta";
@@ -176,14 +181,51 @@ export function verifyFilingsSources(
   const results = indexSuccessfulResults(toolResults, successfulResultSchema);
   const unavailable = createUnavailableList<UnavailableItem>(answer.unavailable);
 
+  // `key` → dato verificado, para los marcadores del resumen. Si dos datos
+  // usan la misma `key`, queda el primero.
+  const byKey = new Map<string, VerifiedDataPoint>();
   const dataPoints = verifyCitations({
     citations: answer.dataPoints,
     results,
     unavailable,
     read,
     labelOf: (citation) => citationLabel(citation.metric, citation.measure, citation.periodKey),
-    toVerified,
+    toVerified: (citation, result) => {
+      const verified = toVerified(citation, result);
+      if (!byKey.has(citation.key)) byKey.set(citation.key, verified);
+      return verified;
+    },
   });
 
-  return { summary: answer.summary, dataPoints, unavailable: unavailable.items };
+  return { summary: replacePlaceholders(answer.summary, byKey), dataPoints, unavailable: unavailable.items };
+}
+
+// --- Marcadores del resumen (Decisión 18) ------------------------------------------
+
+/** Lo que queda en el resumen en lugar de un marcador sin dato verificado. */
+export const MISSING_PLACEHOLDER_TEXT = "(no disponible)";
+
+/*
+ * Un marcador es `{` + un nombre corto + `}`, con `.current` o `.previous`
+ * opcional para los dos valores de un crecimiento. Absorbe un `$` o `US$`
+ * justo antes y un `%` justo después: el valor formateado ya trae su unidad
+ * y el modelo a veces la escribe igual (en Market Data, `{c1}%` daba `%%`).
+ */
+const PLACEHOLDER_PATTERN = /(?:US\$|\$)?\{([A-Za-z][A-Za-z0-9_]{0,19})(?:\.(current|previous))?\}%?/g;
+
+function placeholderText(point: VerifiedDataPoint | undefined, operand: string | undefined): string {
+  if (!point) return MISSING_PLACEHOLDER_TEXT;
+  if (operand === undefined) return formatSpanishValue(point.value, point.unit);
+  const operands = point.source.operands;
+  if (!operands) return MISSING_PLACEHOLDER_TEXT;
+  // Los operandos de un crecimiento son valores de una métrica de monto.
+  const value = operand === "current" ? operands.current.value : operands.previous.value;
+  return formatSpanishValue(value, "USD");
+}
+
+/** El resumen con cada marcador reemplazado por el valor verificado, en español. */
+export function replacePlaceholders(summary: string, byKey: ReadonlyMap<string, VerifiedDataPoint>): string {
+  return summary.replace(PLACEHOLDER_PATTERN, (_match, key: string, operand: string | undefined) =>
+    placeholderText(byKey.get(key), operand),
+  );
 }

@@ -13,6 +13,7 @@ import {
   NON_POSITIVE_BASE_REASON,
   NOT_APPLICABLE_REASON,
   NOT_DERIVABLE_REASON,
+  MISSING_PLACEHOLDER_TEXT,
   verifyFilingsSources,
 } from "@/lib/agents/filings/verify-sources";
 import { periodLabel } from "@/lib/agents/filings/labels";
@@ -65,6 +66,7 @@ function point(overrides: Partial<ModelDataPoint>): ModelDataPoint {
     periodKey: "FY2026-Q3",
     measure: "value",
     value: 13_377_000_000,
+    key: "d1",
     ...overrides,
   };
 }
@@ -309,5 +311,76 @@ describe("periodLabel", () => {
     assert.equal(label("FY2026", 2026, "FY", "2026-03-31"), "FY2026");
     // Un año de 52/53 semanas que cierra a principios de enero se nombra por el anterior.
     assert.equal(label("FY2025", 2025, "FY", "2026-01-03"), "FY2025");
+  });
+});
+
+describe("verifyFilingsSources: marcadores del resumen (8.2c, Decisión 18)", () => {
+  it("reemplaza cada marcador por el valor verificado, en español y con su unidad", async () => {
+    const sofi = await call("call-sofi", { ticker: "SOFI", metrics: ["revenue"], periodType: "quarter", limit: 1 });
+    const { summary } = verify(
+      {
+        summary: "Los ingresos de SOFI fueron {d1} y los de AMD, {d2}.",
+        dataPoints: [
+          point({ toolCallId: "call-sofi", ticker: "SOFI", value: 1_385_099_000, key: "d1" }),
+          point({ key: "d2" }),
+        ],
+        unavailable: [],
+      },
+      [sofi, amdQuarters],
+    );
+    assert.equal(summary, "Los ingresos de SOFI fueron 1.385,1 millones de USD y los de AMD, 13.377 millones de USD.");
+  });
+
+  it("en un crecimiento, {key.current} y {key.previous} son los dos valores comparados", () => {
+    const { summary } = verify(
+      {
+        summary: "Crecieron {g} (de {g.previous} a {g.current}).",
+        dataPoints: [point({ measure: "yoy", value: 44.68, key: "g" })],
+        unavailable: [],
+      },
+      [amdQuarters],
+    );
+    assert.equal(summary, "Crecieron 44,68 % (de 9.246 millones de USD a 13.377 millones de USD).");
+  });
+
+  it("absorbe un $ o US$ antes y un % después", () => {
+    const { summary } = verify(
+      {
+        summary: "Ingresos: ${d1}, US${d1}; crecimiento: {d2}%.",
+        dataPoints: [point({ key: "d1" }), point({ measure: "yoy", value: 44.68, key: "d2" })],
+        unavailable: [],
+      },
+      [amdQuarters],
+    );
+    assert.equal(summary, "Ingresos: 13.377 millones de USD, 13.377 millones de USD; crecimiento: 44,68 %.");
+  });
+
+  it("un marcador sin dato verificado, de una celda sin valor o inexistente queda \"(no disponible)\"", () => {
+    const { summary, dataPoints, unavailable } = verify(
+      {
+        summary: "Ingresos {d1}; EPS del Q4 {d2}; otro {d3}; base {d4.previous}.",
+        dataPoints: [
+          point({ value: 1, key: "d1" }),
+          point({ metric: "epsDiluted", periodKey: "FY2025-Q4", value: 0, key: "d2" }),
+          point({ key: "d4" }),
+        ],
+        unavailable: [],
+      },
+      [amdQuarters],
+    );
+    assert.equal(
+      summary,
+      `Ingresos ${MISSING_PLACEHOLDER_TEXT}; EPS del Q4 ${MISSING_PLACEHOLDER_TEXT}; otro ${MISSING_PLACEHOLDER_TEXT}; base ${MISSING_PLACEHOLDER_TEXT}.`,
+    );
+    assert.equal(dataPoints.length, 1);
+    assert.deepEqual(
+      unavailable.map((item) => item.reason),
+      [UNVERIFIED_REASON, NOT_DERIVABLE_REASON],
+    );
+  });
+
+  it("deja el texto sin marcadores como está", () => {
+    const { summary } = verify(answer([point({})]), [amdQuarters]);
+    assert.equal(summary, "resumen");
   });
 });

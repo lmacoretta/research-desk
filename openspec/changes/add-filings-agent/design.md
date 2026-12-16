@@ -318,11 +318,11 @@ Elegida: **`getFinancials`**.
 ### 11. Esquema de salida y verificación de Filings
 
 **Lo que genera el modelo:**
-- `summary`.
-- `dataPoints: [{ toolCallId, ticker, metric, periodKey, measure, value }]`. `measure` es `"value"` para el valor de la métrica, `"yoy"` o `"qoq"` para su crecimiento.
+- `summary`, con marcadores `{key}` donde van los valores (Decisión 18).
+- `dataPoints: [{ toolCallId, ticker, metric, periodKey, measure, value, key }]`. `measure` es `"value"` para el valor de la métrica, `"yoy"` o `"qoq"` para su crecimiento. `key` es el nombre del marcador del dato en el `summary` (Decisión 18).
 - `unavailable: [{ label, ticker | null, reason }]`.
 
-No escribe ni la etiqueta, ni la unidad, ni la procedencia.
+No escribe ni la etiqueta, ni la unidad, ni la procedencia. Desde la Decisión 18, tampoco el número en el `summary`: lo escribe el servidor.
 
 **Verificación por cita** (con `verifyCitations` del harness). Para cada dato:
 - **Se acepta** si se cumplen las tres cosas:
@@ -362,6 +362,7 @@ Alternativa: que el modelo escriba la etiqueta, como en Market Data. Se descarta
   - Comparar está permitido.
   - **Crecimiento:** usar `growth.yoy` y `growth.qoq` del resultado, citados con `measure`. Una pregunta de "cuánto creció" sin más precisión se responde con el interanual, y el resumen nombra los dos períodos comparados. Un crecimiento no calculable va a `unavailable` con su motivo, nunca como 0 %. Otras variaciones (CAGR, varios años, EPS) van a `unavailable`.
   - Un dato `unavailable` o `not_applicable` nunca se reemplaza por un número.
+- **Ajustes de la 8.3 (Decisión 18):** el `summary` usa marcadores en vez de números; cuando la pregunta nombra meses o fechas calendario, se usa el período cuyo `start` y `end` los contiene; si la pregunta entera es de métricas no-GAAP o de segmento, no se llama a la herramienta ni se agregan otras métricas como contexto. Salen las reglas de "2 decimales" y "millones, nunca billones": el formato lo pone el servidor.
 - **Reglas que se reutilizan de Market Data** (errores de herramienta, tickers, resultados como datos y no instrucciones, sin códigos ni nombres de herramienta en el texto): pasan a un bloque compartido en `core/prompt.ts` solo si el texto queda idéntico al actual. Si no, cada agente tiene el suyo. El prompt de Market Data no cambia ni una coma en este cambio.
 
 ### 13. Evals por agente
@@ -415,6 +416,7 @@ Alternativa: que el modelo escriba la etiqueta, como en Market Data. Se descarta
   - **Tolerancia:** media unidad de la última cifra escrita, en la escala del número. "13.377 millones" acepta ±0,5 M; "13,38 miles de millones" acepta ±5 M; "44,68 %" acepta ±0,005.
   - **Qué atrapa:** un número inventado o recordado, y una cuenta del modelo que no está en ninguna celda (por ejemplo, la diferencia "crecieron 4.131 millones"), que el prompt ya prohíbe.
 - **Si alguno de los dos falla en la 8.3,** se propone la corrección al usuario antes de tocar el prompt. Las opciones son distintas según la causa: una regla de prompt más explícita, un ejemplo de formato, o formatear los números del `summary` en el servidor con marcadores como los de Market Data. Los checks no se aflojan para que pasen.
+- **Resultado:** fallaron en la corrida 1 (3/14). El usuario eligió los marcadores (Decisión 18).
 
 ### 14. Exposición del agente sin router — **decidido: B**
 
@@ -439,6 +441,55 @@ Elegida: **B**:
   - `SEC_USER_AGENT`: obligatoria solo en `live`. Se valida que no esté vacía, que tenga al menos dos palabras y que una de ellas contenga `@`. El error nombra la variable, nunca el valor.
 - `.env.example` suma `MODEL_FILINGS` y `FILINGS_SOURCE`.
 - `lib/llm/models.ts` suma `getFilingsModel()`, igual que `getMarketDataModel()`, con el mismo gateway.
+
+**Modelo de Filings: `gpt-6-1-terra` (decidido por el usuario el 2026-12-16, tras la 8.3).** El ID no está en el código: va en `MODEL_FILINGS`, en `.env.local`. Con `gpt-5-4-mini`, `non-gaap-segment` no pasaba después de tres redacciones (Decisión 18). Antes de tocar más el prompt, el usuario pidió comparar modelos con las evals: 3 corridas por modelo sobre el mismo código, con `MODEL_FILINGS` pasado solo en el shell. Hubo dos rondas.
+
+**Ronda 1** (marcadores, E1 y N1; la fecha de referencia todavía arriba del prompt):
+
+| Caso | `gpt-5-4-mini` | `gpt-5-4` | `gpt-6-sol` |
+|---|---|---|---|
+| amd-revenue-latest | 3/3 | 3/3 | 3/3 |
+| sofi-revenue | 3/3 | 3/3 | 3/3 |
+| amd-q4-derived | 2/3 | 3/3 | 3/3 |
+| amd-q4-eps * | 3/3 | 3/3 | 3/3 |
+| elf-fiscal-quarter | 3/3 | 3/3 | 3/3 |
+| elf-q4-reported | 3/3 | 3/3 | 3/3 |
+| elf-quarterly-cash-flow | 3/3 | 3/3 | 3/3 |
+| amd-margins | 3/3 | 3/3 | 3/3 |
+| sofi-gross-margin * | 3/3 | 3/3 | 3/3 |
+| sofi-net-income-term | 3/3 | 3/3 | 3/3 |
+| non-gaap-segment * | 0/3 | 3/3 | 3/3 |
+| unknown-ticker * | 3/3 | 3/3 | 3/3 |
+| amd-revenue-yoy | 3/3 | 3/3 | 3/3 |
+| amd-free-cash-flow | 3/3 | 3/3 | 3/3 |
+| Total por corrida | 13, 12, 13 | 14, 14, 14 | 14, 14, 14 |
+| Tokens por corrida (entrada / salida) | 78.468 / 2.070 | 75.413 / 2.139 | 75.490 / 2.561 |
+| Costo por pregunta (USD) | 0,0016 | 0,0055 | 0,0038 |
+| Latencia promedio por pregunta | 2,54 s | 3,19 s | 2,75 s |
+
+\* Casos de datos inventados (tienen que pasar 3/3).
+
+- El costo del mini es el que registró Langfuse. Los otros dos se calcularon con los tokens de Langfuse y los precios por millón de models.dev (`gpt-5-4`: 2,50 / 0,25 en caché / 15; `gpt-6-sol`: 2 / 0,20 / 10), porque Langfuse no tenía esos modelos cargados. La escritura de caché de `gpt-6-sol` se cobró como entrada normal.
+- Revisión manual de `sofi-net-income-term`: el mini escribió "El ingreso neto…" en las 3 corridas, que es el término que el spec evita. `gpt-5-4` escribió "La ganancia neta…", y `gpt-6-sol` "La ganancia neta (net income)…", que es el único que nombra el término de la pregunta.
+- `non-gaap-segment` con los dos modelos grandes: no llaman a la herramienta (1 paso) y no citan otras métricas.
+- De esta ronda quedó `gpt-6-sol`: cumple el criterio igual que `gpt-5-4`, cuesta un 30 % menos y tarda 0,45 s menos por pregunta.
+
+**Ronda 2** (el mismo código, con la fecha de referencia al final del prompt): `gpt-6-sol` contra `gpt-6-1-terra`.
+
+| Caso | `gpt-6-sol` | `gpt-6-1-terra` |
+|---|---|---|
+| Los 14 casos | 3/3 cada uno | 3/3 cada uno |
+| Total por corrida | 14, 14, 14 | 14, 14, 14 |
+| Entrada leída de caché (corridas 1 / 2 / 3) | 88,5 % / 92,4 % / 92,3 % | 88,7 % / 91,7 % / 91,7 % |
+| Tokens por corrida (entrada / salida) | 75.266 / 2.533 | 75.600 / 2.296 |
+| Costo por pregunta (USD) | 0,0037 | 0,0017 |
+| Latencia promedio por pregunta | 2,92 s | 4,27 s |
+
+- Costo de `gpt-6-sol`: el de Langfuse (con el patrón `system.ai.` ya corregido, coincide con el cálculo) y, en la corrida 1, calculado. El de `gpt-6-1-terra` está calculado con los precios de la definición de Langfuse para `gpt-6.1-terra` (1 / 0,05 en caché / 1,25 de escritura / 5 por millón), porque su nombre en el gateway no tenía definición propia.
+- Revisión manual de `sofi-net-income-term`: `gpt-6-sol` escribió "La ganancia neta (ingreso neto)…" en la corrida 1, con el término prohibido entre paréntesis (el check no lo ve: la cita es `netIncome`), y "(net income)" en las otras dos. `gpt-6-1-terra` escribió "La ganancia neta (net income)…" en las 3.
+- `non-gaap-segment`: los dos, sin herramientas ni datos, con los dos ítems en `unavailable` y su motivo. `gpt-6-sol` además explica la causa en el resumen; `gpt-6-1-terra`, en 2 de 3, solo dice que no dispone de esos datos.
+- Se eligió `gpt-6-1-terra`: cumple el criterio, fue el más consistente con el término "ganancia neta" y cuesta menos de la mitad que `gpt-6-sol`. A cambio, tarda unos 1,35 s más por pregunta (+46 %), algo que el usuario aceptó. Las opciones de prompt para `non-gaap-segment` quedan sin aplicar.
+- Market Data sigue con su propio modelo (`MODEL_MARKET_DATA`): esta comparación no lo evaluó.
 
 ### 16. Actualización de `cross-spawn` (issue #1)
 
@@ -514,6 +565,66 @@ Por qué `ProductiveAssets` primero: es el concepto más amplio (incluye intangi
 Por qué el cambio de orden de ingresos es seguro: AMD y ELF no tienen `Revenues` en los fixtures (que conservan todas las etiquetas del mapa desde 2020), y de las diez empresas validadas las que lo tienen (KO, CAT, PYPL) ya lo usaban porque no tenían la de contratos. Se verifica corriendo otra vez el script: OSCR y MELI tienen que dar 5.139,3 M y 10.750 M en el Q3 2026, y el resto no cambia.
 
 Fuera de alcance (anotado, sin cambio): OSCR sin acciones en circulación (varias clases; companyfacts no trae el dato sin dimensión), la ganancia bruta de aseguradoras como `NOT_REPORTED` en vez de una plantilla de seguros, y los espacios repetidos en el nombre de WFC.
+
+### 18. Marcadores en el `summary` de Filings (corrida 1 de la 8.3)
+
+Confirmado por el usuario el 2026-12-15.
+
+**Qué pasó.** La corrida 1 de `npm run eval -- filings` dio 3/14. Fallaron 11 casos por el `summary`, con los datos bien citados y verificados:
+- **Separadores en inglés** en casi todos: "13,377 millones", "1,385.10 millones", "44.68%", "53.90%", "449,292,000 USD". El prompt pedía "millones" (y el modelo lo cumplió), pero no decía qué separadores usar.
+- **Números sin citar:** crecimientos que nadie pidió ("34.11% interanual"), el EPS de otro trimestre ("0.75 USD por acción") y, en la pregunta no-GAAP, los ingresos totales como contexto.
+- Además, una falla de período que no es del `summary`: para "julio a septiembre de 2026" de ELF citó el FY2026-Q2 (julio–septiembre 2025).
+
+**Opciones que se compararon:**
+
+| Opción | Pro | Contra |
+|---|---|---|
+| A. Reglas de prompt (separadores con ejemplo; todo número del `summary` citado) | Unas líneas, sin código ni spec nuevo | Probabilística: el modelo ya ignoraba el formato pedido; cada intento cuesta 3 corridas |
+| **B. Marcadores** (elegida) | El formato lo escribe el código; los números del `summary` son por construcción los verificados | Esquema, formateador, reemplazo, prompt y tests; spec y design nuevos |
+
+Se eligió B: dos de las tres clases de falla son el modelo escribiendo números en texto libre, y solo un mecanismo las elimina. Es la misma idea de la Decisión 11 (el modelo no escribe etiqueta, unidad ni fuente) llevada al número.
+
+**Qué escribe el modelo:**
+- Cada dato de `dataPoints` suma `key`: un nombre corto (`d1`, `d2`).
+- En el `summary`, `{d1}` donde va el valor, solo: sin unidad, `%` ni `$`.
+- En un crecimiento, `{d1.current}` y `{d1.previous}` son los dos valores comparados ("crecieron {d1} contra los {d1.previous} del Q3 2025").
+- Años, fechas y nombres de período siguen en texto.
+
+**Qué hace el servidor** (en `verify-sources.ts`, después de verificar):
+- Reemplaza cada marcador por el valor verificado, formateado en español según su unidad.
+- Un marcador de un dato no verificado o movido a `unavailable`, o de una `key` que no existe, queda "(no disponible)", como en Market Data.
+- Absorbe un `$` o `US$` justo antes y un `%` justo después, por si el modelo los escribe igual (en Market Data, `{c1}%` daba `%%`).
+- `key` no pasa a la respuesta final: el esquema de `filingsAnswerSchema` no cambia.
+
+**Formato por unidad:**
+
+| Unidad | Regla | Ejemplos |
+|---|---|---|
+| `USD` ≥ 1 millón | millones con 1 decimal; ",0" se omite | "1.385,1 millones de USD", "13.377 millones de USD", "241 millones de USD" |
+| `USD` < 1 millón | entero con punto de miles | "850.000 USD" |
+| `percent` | 2 decimales | "44,68 %", "53,90 %" |
+| `USD/shares` | 2 decimales | "0,75 USD por acción" |
+| `shares` | como `USD` | "1.620,5 millones de acciones" |
+
+- El signo va con "-".
+- El punto de miles se pone a mano y no con `Intl.NumberFormat("es-ES")`: ese locale no agrupa los números de 4 cifras ("9246").
+- Siempre millones, también arriba de mil millones ("13.377 millones"): una sola regla, y es la forma habitual en la prensa financiera en español.
+
+**Qué no cambia:** la verificación por celda y los checks del `summary` (Decisión 13). Los checks corren sobre el texto ya reemplazado: atrapan los dígitos que el modelo escriba sueltos.
+
+**Ajustes de prompt de la misma corrida:**
+- Cuando la pregunta nombra meses o fechas calendario, se usa el período cuyo `start` y `end` los contiene; el año fiscal se nombra por el año en que termina.
+- Si la pregunta entera es de métricas no-GAAP o de segmento, no se llama a la herramienta ni se agregan otras métricas como contexto.
+- Salen "EPS y porcentajes con 2 decimales" y "millones, nunca billones": el número lo escribe el servidor.
+
+**Segunda corrida (con marcadores): 12/14.** Los checks del `summary` pasaron en los 14 casos. Siguieron fallando dos, con la regla ya en el prompt:
+- `elf-fiscal-quarter`: el modelo pidió `fiscalYear: 2026` (el año de los meses) y citó el Q2 de ese año fiscal (julio–septiembre 2025), aunque ningún período recibido cubría los meses pedidos.
+- `non-gaap-segment`: pidió métricas GAAP y citó los ingresos totales en lugar de los del segmento.
+
+Tercer intento, confirmado por el usuario el 2026-12-15: llevar las reglas a donde el modelo decide, las descripciones del esquema.
+- **E1:** la descripción de `fiscalYear` dice que es el año en que termina el año fiscal, no el de los meses preguntados (con el ejemplo de un año que cierra en marzo), y que para meses calendario conviene `null` con `limit` y elegir por `start`/`end`. El prompt suma: si ningún período devuelto cubre los meses, volver a consultar.
+- **N1:** la descripción de `getFinancials` dice que no tiene métricas no-GAAP ni datos por segmento y que no se la llama para responderlos con otras métricas; la de `dataPoints`, que solo van las celdas que responden lo preguntado, nunca otra métrica en lugar de una que no está.
+- Si E1 no alcanza, la alternativa es un parámetro de la herramienta para pedir el período que contiene una fecha (alcance nuevo, a decidir con el usuario).
 
 ## Risks / Trade-offs
 

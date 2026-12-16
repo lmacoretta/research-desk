@@ -93,6 +93,7 @@ function point(overrides: Partial<ModelDataPoint>): ModelDataPoint {
     periodKey: "FY2026-Q3",
     measure: "value",
     value: 13_377_000_000,
+    key: "d1",
     ...overrides,
   };
 }
@@ -237,7 +238,7 @@ describe("respuesta con muchos datos (ajuste de la revisión: maxOutputTokens 40
         for (const metric of METRICS) {
           const state = period.values[metric];
           if (state?.status !== "value") continue;
-          cited.push({ toolCallId: callIdOf(ticker), ticker, metric, periodKey: period.periodKey, measure: "value", value: state.value });
+          cited.push({ toolCallId: callIdOf(ticker), ticker, metric, periodKey: period.periodKey, measure: "value", value: state.value, key: `d${cited.length + 1}` });
         }
       }
     }

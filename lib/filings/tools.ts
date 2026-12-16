@@ -87,7 +87,9 @@ export function createFinancialsInputSchema(now: Clock = systemClock) {
         .number()
         .int()
         .nullable()
-        .describe("A fiscal year to return in full (ignores limit), or null for the most recent periods"),
+        .describe(
+          "A fiscal year to return in full (ignores limit), or null for the most recent periods. It is the company's fiscal year, named after the calendar year it ends in, not the calendar year of the months asked: if the fiscal year ends in March, July-September 2026 is in fiscal year 2027. For calendar months, prefer null with a limit and pick the period whose start and end cover them",
+        ),
       limit: z
         .number()
         .int()
@@ -242,6 +244,7 @@ async function guard(toolName: string, run: () => Promise<FinancialsResult>): Pr
 function description(windowStart: string): string {
   return [
     "Get financial statement metrics of a US company from its SEC 10-K and 10-Q filings (US GAAP only).",
+    "It has no adjusted (non-GAAP) metrics and no segment data: do not call it to answer those with other metrics.",
     "Periods follow the company's fiscal calendar (periodKey like FY2026-Q3 or FY2025) and come newest first, with only the requested metrics.",
     "Amount metrics also include growth in percent: yoy (vs. the same fiscal period a year earlier) and, for quarters, qoq (vs. the previous fiscal quarter).",
     `History covers periods ending on or after ${windowStart}; requested periods before that are listed in outsideWindow, not returned.`,

@@ -572,6 +572,20 @@ describe("getFinancials: contrato", () => {
     assert.ok(typeof description === "string");
     assert.match(description, /2022-01-01/);
   });
+
+  it("la descripción dice que no hay no-GAAP ni segmentos, y que no se reemplazan (8.3, Decisión 18)", () => {
+    const { source } = countingSource();
+    const { description } = toolsFor(source).getFinancials;
+    assert.ok(typeof description === "string");
+    assert.match(description, /no adjusted \(non-GAAP\) metrics and no segment data: do not call it to answer those with other metrics/);
+  });
+
+  it("fiscalYear explica que es el año en que termina el año fiscal, no el de los meses (8.3, Decisión 18)", () => {
+    const fiscalYear = schemas.getFinancials.shape.fiscalYear.description ?? "";
+    assert.match(fiscalYear, /named after the calendar year it ends in, not the calendar year of the months asked/);
+    assert.match(fiscalYear, /July-September 2026 is in fiscal year 2027/);
+    assert.match(fiscalYear, /prefer null with a limit and pick the period whose start and end cover them/);
+  });
 });
 
 // --- 5.2: lo que ve el modelo y su tamaño ------------------------------------------------

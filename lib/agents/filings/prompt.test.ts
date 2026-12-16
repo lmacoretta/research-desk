@@ -15,6 +15,14 @@ describe("prompt de Filings (6.1)", () => {
     assert.ok(!instructions.includes("{referenceDate}"));
   });
 
+  it("deja la fecha en la última línea y todo lo anterior igual para cualquier día (caché de prompts)", () => {
+    assert.match(lines[lines.length - 1], /^Reference date: today is 2026-12-09 \(Wednesday\)\./);
+    const other = buildFilingsInstructions(new Date("2027-03-01T08:00:00.000Z"));
+    const prefix = (text: string) => text.slice(0, text.lastIndexOf("\n"));
+    assert.equal(prefix(other), prefix(instructions));
+    assert.notEqual(other, instructions);
+  });
+
   it("no contiene \"ingreso neto\" salvo en la regla que lo prohíbe", () => {
     const withTerm = linesWith("ingreso neto");
     assert.equal(withTerm.length, 1, withTerm.join("\n"));
@@ -70,11 +78,29 @@ describe("prompt de Filings (6.1)", () => {
     assert.match(instructions, /name in `summary` both the fiscal period and its calendar months/);
   });
 
-  it("montos en millones o miles de millones, nunca billones (ajuste de la revisión)", () => {
-    const rule = linesWith("billones");
+  it("los números del resumen van con marcadores, sin reglas de formato (8.2c, Decisión 18)", () => {
+    const rule = linesWith("placeholder of its data point");
     assert.equal(rule.length, 1);
-    assert.match(rule[0], /"millones" or "miles de millones"/);
-    assert.match(rule[0], /never "billones"/);
+    assert.match(rule[0], /Never write a value's digits in it/);
+    assert.match(rule[0], /without unit, % or \$ \(`\{d1\}`\)/);
+    assert.match(rule[0], /`\{d1\.current\}` and `\{d1\.previous\}` are the two compared values/);
+    assert.match(rule[0], /Every value you mention must be a data point/);
+    assert.match(instructions, /a unique `key` for its placeholder/);
+    // El formato lo pone el servidor: ya no hay reglas de decimales ni de "billones".
+    assert.equal(linesWith("billones").length, 0);
+    assert.equal(linesWith("2 decimals").length, 0);
+  });
+
+  it("los meses calendario eligen el período por sus fechas (8.2d)", () => {
+    assert.match(
+      instructions,
+      /When the question names calendar months or dates, use the period whose `start` and `end` cover them; a fiscal year is named after the year it ends in/,
+    );
+    assert.match(instructions, /If no returned period covers them, request again/);
+  });
+
+  it("una pregunta entera de no-GAAP o segmento no informa otras métricas (8.2d)", () => {
+    assert.match(instructions, /If the whole question is about them, call no tools and do not report other metrics \(such as total revenue\) in their place/);
   });
 
   it("errores y textos para el usuario sin códigos ni nombres de herramientas", () => {

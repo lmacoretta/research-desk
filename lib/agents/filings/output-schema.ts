@@ -18,7 +18,9 @@ import {
  *   dato es una cita a una celda del resultado de `getFinancials`
  *   (`toolCallId`, `ticker`, `metric`, `periodKey`, `measure`) más el valor
  *   que leyó. No escribe ni etiqueta, ni unidad, ni período, ni fuente: es
- *   justo donde aparecería la ambigüedad de "ingreso neto".
+ *   justo donde aparecería la ambigüedad de "ingreso neto". Cada dato lleva
+ *   además `key`, el nombre de su marcador en `summary` (Decisión 18): el
+ *   modelo escribe `{d1}` y el servidor pone el número verificado.
  * - `filingsAnswerSchema`: la respuesta final que arma el servidor. Todo lo
  *   que el modelo no escribe sale del resultado real de la herramienta.
  *
@@ -49,6 +51,11 @@ export const modelDataPointSchema = z
       .describe(
         "The number exactly as the tool returned it in that cell. Never a placeholder: if the cell has no value, leave the data point out and list it in `unavailable`",
       ),
+    key: z
+      .string()
+      .describe(
+        "Short placeholder name, unique in the answer, for example d1; write {d1} in `summary` where this value goes",
+      ),
   })
   .strict();
 export type ModelDataPoint = z.infer<typeof modelDataPointSchema>;
@@ -64,10 +71,16 @@ export type UnavailableItem = z.infer<typeof unavailableItemSchema>;
 
 export const modelAnswerSchema = z
   .object({
-    summary: z.string(),
+    summary: z
+      .string()
+      .describe(
+        "Never write a value's digits: write its data point's placeholder, alone, without unit, % or $ ({d1}; for a growth, also {d1.current} and {d1.previous}). The system writes the verified value with its unit",
+      ),
     dataPoints: z
       .array(modelDataPointSchema)
-      .describe("Only cells with a value in a tool result. Anything missing goes in `unavailable`, not here"),
+      .describe(
+        "Only cells with a value in a tool result that answer what was asked; never another metric in place of one that is not available. Anything missing goes in `unavailable`, not here",
+      ),
     unavailable: z
       .array(unavailableItemSchema)
       .describe("Each item you could not obtain; `ticker` is null if it does not apply"),

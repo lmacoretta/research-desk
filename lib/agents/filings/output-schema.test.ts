@@ -17,10 +17,11 @@ const MODEL_POINT = {
   periodKey: "FY2026-Q3",
   measure: "value",
   value: 13_377_000_000,
+  key: "d1",
 };
 
 const MODEL_ANSWER = {
-  summary: "AMD facturó 13.377 millones de USD en el Q3 2026.",
+  summary: "AMD facturó {d1} en el Q3 2026.",
   dataPoints: [MODEL_POINT],
   unavailable: [{ label: "EBITDA ajustado", ticker: "AMD", reason: "esta fuente solo tiene datos GAAP" }],
 };

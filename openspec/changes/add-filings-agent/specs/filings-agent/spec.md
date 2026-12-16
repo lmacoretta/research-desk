@@ -29,7 +29,7 @@ La respuesta final MUST validar contra un esquema con:
 - **THEN** el dato tiene período fiscal Q2, año fiscal 2027, fechas 2026-07-01 a 2026-09-30, valor 520.816.000, unidad USD y origen reportado
 
 ### Requirement: Verificación de cada dato contra su celda
-El modelo MUST citar cada dato con el identificador de la llamada, el ticker, la métrica, la clave del período, la medida y el valor. El servidor MUST aceptar el dato solo si la celda citada de un resultado exitoso del mismo ticker tiene un valor igual. Si la celda no tiene valor, el dato MUST pasar a la lista de no obtenidos con el motivo de la celda. En cualquier otro caso, MUST pasar como no verificado.
+El modelo MUST citar cada dato con el identificador de la llamada, el ticker, la métrica, la clave del período, la medida, el valor y el nombre de su marcador en el resumen. El servidor MUST aceptar el dato solo si la celda citada de un resultado exitoso del mismo ticker tiene un valor igual. Si la celda no tiene valor, el dato MUST pasar a la lista de no obtenidos con el motivo de la celda. En cualquier otro caso, MUST pasar como no verificado.
 
 #### Scenario: Valor que no coincide
 - **WHEN** el modelo cita los ingresos de SOFI del Q3 2026 con un valor distinto del de la celda
@@ -38,6 +38,21 @@ El modelo MUST citar cada dato con el identificador de la llamada, el ticker, la
 #### Scenario: Celda sin valor
 - **WHEN** el modelo cita el margen bruto de SOFI, que no aplica, con un número
 - **THEN** el dato no aparece entre los verificados y figura como no obtenido, con el motivo de que no aplica a este tipo de empresa
+
+### Requirement: Números del resumen puestos por el servidor
+El modelo MUST NOT escribir en el resumen el valor de un dato: MUST escribir el marcador del dato (`{key}`, o `{key.current}` y `{key.previous}` para los dos valores comparados en un crecimiento). El servidor MUST reemplazar cada marcador por el valor verificado, formateado en español con su unidad: montos en millones con coma decimal y punto de miles, porcentajes y EPS con dos decimales. Un marcador de un dato no verificado, no disponible o inexistente MUST quedar como "(no disponible)".
+
+#### Scenario: Monto en el resumen
+- **WHEN** el modelo escribe `{d1}` en el resumen y `d1` son los ingresos de SOFI del Q3 2026, verificados
+- **THEN** el resumen final dice "1.385,1 millones de USD"
+
+#### Scenario: Crecimiento y su base
+- **WHEN** el modelo escribe "crecieron {d1} contra los {d1.previous} del Q3 2025" y `d1` es el crecimiento interanual verificado de los ingresos de AMD del Q3 2026
+- **THEN** el resumen final dice "crecieron 44,68 % contra los 9.246 millones de USD del Q3 2025"
+
+#### Scenario: Marcador sin dato verificado
+- **WHEN** el modelo escribe `{d2}` y el dato `d2` no se pudo verificar
+- **THEN** el resumen final dice "(no disponible)" en su lugar y el dato figura como no verificado
 
 ### Requirement: Fuente de cada dato puesta por el servidor
 La fuente y la etiqueta de cada dato verificado MUST ponerlas el servidor a partir del resultado real de la herramienta, nunca el modelo. La fuente MUST incluir el proveedor, el CIK, el momento de obtención y los documentos de la SEC usados (accn, formulario, fecha de presentación), además de la fórmula si el dato es derivado.
@@ -69,7 +84,7 @@ Cuando el usuario pregunta cuánto creció una métrica de monto, el agente MUST
 - **THEN** la respuesta no trae un porcentaje para ese crecimiento y lo lista como no obtenido, con el motivo de que el período anterior es negativo
 
 ### Requirement: Solo datos GAAP consolidados
-El agente MUST informar que las métricas ajustadas (no-GAAP) y los datos por segmento no están disponibles en esta fuente, listándolos como no obtenidos, sin inventar valores ni aproximarlos con métricas GAAP.
+El agente MUST informar que las métricas ajustadas (no-GAAP) y los datos por segmento no están disponibles en esta fuente, listándolos como no obtenidos, sin inventar valores ni aproximarlos con métricas GAAP. Si la pregunta entera es de esos datos, MUST NOT informar otras métricas en su lugar.
 
 #### Scenario: Métrica ajustada y segmento
 - **WHEN** el usuario pide el EBITDA ajustado de AMD y los ingresos de su segmento Data Center
@@ -87,7 +102,7 @@ En español, el agente MUST usar "ingresos" para revenue (en bancos, ingresos ne
 - **THEN** la respuesta informa la ganancia neta (net income) de SOFI del Q3 2026, no sus ingresos, y el resumen aclara que se trata de la ganancia neta
 
 ### Requirement: Calendario fiscal en la respuesta
-Cuando el año fiscal de la empresa no es el calendario, el resumen MUST nombrar el período fiscal y su equivalente calendario, usando los que informa la herramienta, sin inferirlos de las fechas.
+Cuando el año fiscal de la empresa no es el calendario, el resumen MUST nombrar el período fiscal y su equivalente calendario, usando los que informa la herramienta, sin inferirlos de las fechas. Si la pregunta nombra meses o fechas calendario, el agente MUST elegir el período fiscal cuyas fechas de inicio y fin los contienen.
 
 #### Scenario: Trimestre de ELF
 - **WHEN** el usuario pide los ingresos de ELF de julio–septiembre 2026
