@@ -139,6 +139,72 @@ export function getFinnhubEnv(source: EnvSource = process.env): FinnhubEnv {
   };
 }
 
+// --- Modelo del agente de filings --------------------------------------------
+
+const filingsModelSchema = z.object({
+  MODEL_FILINGS: requiredString,
+});
+
+export function getFilingsModelId(source: EnvSource = process.env): string {
+  return parseSection("filings model", filingsModelSchema, source).MODEL_FILINGS;
+}
+
+// --- Fuente de filings -------------------------------------------------------
+
+export const FILINGS_SOURCES = ["live", "fixtures"] as const;
+export type FilingsSourceKind = (typeof FILINGS_SOURCES)[number];
+
+const filingsSourceSchema = z.object({
+  FILINGS_SOURCE: z.preprocess(
+    blankToUndefined,
+    z.enum(FILINGS_SOURCES).default("live"),
+  ),
+});
+
+export function getFilingsSourceKind(
+  source: EnvSource = process.env,
+): FilingsSourceKind {
+  return parseSection("filings source", filingsSourceSchema, source)
+    .FILINGS_SOURCE;
+}
+
+// --- SEC EDGAR ---------------------------------------------------------------
+
+/*
+ * La SEC exige un User-Agent que identifique a quien consulta, con nombre y
+ * email de contacto ("Nombre Apellido correo@ejemplo.com"). Se valida la forma
+ * mínima: al menos dos palabras y una de ellas con `@`. No se valida que el
+ * email exista; eso solo lo sabe la SEC.
+ *
+ * El valor es un dato personal: está en `SECRET_ENV_VARS`, así que la máscara
+ * del tracing lo reemplaza si aparece, y el error de validación solo nombra la
+ * variable (como todos los de este módulo).
+ */
+const secUserAgent = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .trim()
+    .refine((value) => {
+      const words = value.split(/\s+/);
+      return words.length >= 2 && words.some((word) => /^[^@]+@[^@]+$/.test(word));
+    }),
+);
+
+const secSchema = z.object({
+  SEC_USER_AGENT: secUserAgent,
+});
+
+export type SecEnv = {
+  userAgent: string;
+};
+
+export function getSecEnv(source: EnvSource = process.env): SecEnv {
+  return {
+    userAgent: parseSection("SEC EDGAR", secSchema, source).SEC_USER_AGENT,
+  };
+}
+
 // --- Langfuse (opcional) -----------------------------------------------------
 
 // Formato de entorno que acepta Langfuse: minúsculas, dígitos, `-` y `_`, sin
@@ -198,11 +264,16 @@ export function getLangfuseEnv(
 
 // --- Valores secretos (para enmascarar) --------------------------------------
 
-/** Variables cuyo valor nunca puede salir del servidor (logs, trazas, cliente). */
+/**
+ * Variables cuyo valor nunca puede salir del servidor (logs, trazas, cliente).
+ * `SEC_USER_AGENT` no es una credencial, pero lleva un nombre y un email: es un
+ * dato personal y se trata igual.
+ */
 export const SECRET_ENV_VARS = [
   "NEON_AI_GATEWAY_TOKEN",
   "FINNHUB_API_KEY",
   "LANGFUSE_SECRET_KEY",
+  "SEC_USER_AGENT",
 ] as const;
 
 /**

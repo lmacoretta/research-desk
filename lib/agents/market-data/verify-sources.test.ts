@@ -6,14 +6,14 @@ import type {
   ModelChange,
   ModelDataPoint,
 } from "@/lib/agents/market-data/output-schema";
+import type { ToolResultRecord } from "@/lib/agents/core/definition";
+import { UNVERIFIED_REASON } from "@/lib/agents/core/verify";
 import {
   MISSING_PLACEHOLDER_TEXT,
   NULL_FIELD_REASON,
-  UNVERIFIED_REASON,
   verifySources,
-  type ToolResultRecord,
 } from "@/lib/agents/market-data/verify-sources";
-import { toolError } from "@/lib/market-data/errors";
+import { toolError } from "@/lib/tools/errors";
 
 /*
  * Verificación de fuentes:

@@ -3,13 +3,13 @@ import { describe, it } from "node:test";
 import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
+import { createToolErrorRedactor } from "@/lib/agents/core/ui-stream";
 import { runMarketDataAgent } from "@/lib/agents/market-data/run";
 import {
-  createToolErrorRedactor,
   toMarketDataUIStream,
   type MarketDataUIChunk,
 } from "@/lib/agents/market-data/ui-stream";
-import { toolErrorSchema } from "@/lib/market-data/schemas";
+import { toolErrorSchema } from "@/lib/tools/errors";
 import { createFixtureSource } from "@/lib/market-data/source/fixtures";
 import { createMarketDataInputSchemas } from "@/lib/market-data/tools";
 

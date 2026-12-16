@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-import { tickerSchema } from "@/lib/market-data/schemas";
+import { tickerSchema } from "@/lib/tools/ticker";
 import { createFixtureSource } from "@/lib/market-data/source/fixtures";
 // Este archivo importa solo `lib/market-data`: si las herramientas dependieran
 // del agente, la UI o el endpoint, esa dependencia aparecería acá.

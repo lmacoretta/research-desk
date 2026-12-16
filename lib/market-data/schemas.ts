@@ -1,6 +1,15 @@
 import "server-only";
 import { z } from "zod";
 
+import {
+  isoDateToUtcMs,
+  systemClock,
+  toIsoDateString,
+  type Clock,
+} from "@/lib/tools/clock";
+import { toolErrorSchema, type ToolError } from "@/lib/tools/errors";
+import { tickerSchema } from "@/lib/tools/ticker";
+
 /*
  * Esquemas del módulo de market data.
  *
@@ -18,40 +27,8 @@ import { z } from "zod";
  *   la validan las herramientas (tarea 2.5).
  */
 
-// --- Códigos de error --------------------------------------------------------
-
-export const TOOL_ERROR_CODES = [
-  "INVALID_TICKER",
-  "INVALID_INPUT",
-  "NOT_FOUND",
-  "RATE_LIMITED",
-  "ACCESS_DENIED",
-  "UPSTREAM_UNAVAILABLE",
-] as const;
-
-export const toolErrorCodeSchema = z.enum(TOOL_ERROR_CODES);
-export type ToolErrorCode = z.infer<typeof toolErrorCodeSchema>;
-
-export const toolErrorSchema = z
-  .object({
-    code: toolErrorCodeSchema,
-    message: z.string(),
-  })
-  .strict();
-export type ToolError = z.infer<typeof toolErrorSchema>;
-
-// --- Ticker ------------------------------------------------------------------
-
-// 1 a 5 mayúsculas, opcionalmente un punto y 1 a 2 mayúsculas (BRK.B).
-// Sin minúsculas, barras, `?`, `&` ni espacios: nada que pueda alterar una
-// ruta o una query.
-export const TICKER_PATTERN = /^[A-Z]{1,5}(\.[A-Z]{1,2})?$/;
-
-export const tickerSchema = z
-  .string()
-  .regex(TICKER_PATTERN, "Invalid ticker format")
-  .brand<"Ticker">();
-export type Ticker = z.infer<typeof tickerSchema>;
+// Los códigos de error, el ticker y el reloj viven en `lib/tools` porque los
+// usa cualquier agente: se importan de ahí, no de este archivo.
 
 // --- Fechas ------------------------------------------------------------------
 
@@ -62,16 +39,6 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // (rechaza `2025-02-30`).
 export const isoDateSchema = z.iso.date().brand<"IsoDate">();
 export type IsoDate = z.infer<typeof isoDateSchema>;
-
-/** Fecha UTC de `date` en formato `YYYY-MM-DD`. */
-export function toIsoDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-/** Medianoche UTC de una fecha `YYYY-MM-DD`, en milisegundos. */
-export function isoDateToUtcMs(date: string): number {
-  return Date.parse(`${date}T00:00:00Z`);
-}
 
 export type DateRangeProblem = "inverted" | "too_long" | "future";
 
@@ -99,12 +66,6 @@ const DATE_RANGE_MESSAGES: Record<DateRangeProblem, string> = {
 };
 
 // --- Esquemas de input de las herramientas ----------------------------------
-
-export const tickerInputSchema = z.object({ ticker: tickerSchema }).strict();
-export type TickerInput = z.infer<typeof tickerInputSchema>;
-
-export type Clock = () => Date;
-const systemClock: Clock = () => new Date();
 
 /**
  * Input de `getHistoricalPrices`. Es una fábrica porque la regla "no futuro"

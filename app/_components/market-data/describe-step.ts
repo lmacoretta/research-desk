@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { TraceStep } from "@/app/_components/agent-trace/types";
 import type { MarketDataUITools } from "@/lib/agents/market-data/ui-message";
-import type { ToolErrorCode } from "@/lib/market-data/schemas";
+import type { ToolErrorCode } from "@/lib/tools/errors";
 
 import { clientToolErrorSchema, parseToolErrorCode } from "./client-schemas";
 import { displayTicker, formatUsd } from "./format";
@@ -48,6 +48,8 @@ const ERROR_REASONS: Record<ToolErrorCode, string> = {
   RATE_LIMITED: "se alcanzó el límite de consultas de la fuente",
   ACCESS_DENIED: "el plan de datos no incluye este dato",
   UPSTREAM_UNAVAILABLE: "la fuente de datos no responde",
+  // Lo emite solo Filings; está porque el mapa tiene que cubrir todos los códigos.
+  UNSUPPORTED_FILER: "la empresa no presenta estados contables US GAAP en la SEC",
 };
 
 const GENERIC_REASON = "la consulta falló";

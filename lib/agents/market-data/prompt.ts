@@ -1,6 +1,9 @@
 import "server-only";
 
-import { toIsoDateString } from "@/lib/market-data/schemas";
+import {
+  formatReferenceDate,
+  STEP_LIMIT_NOTICE,
+} from "@/lib/agents/core/prompt";
 
 /*
  * Instrucciones del agente de market data.
@@ -58,23 +61,6 @@ Your answer
 - \`summary\`: brief, answers the question. Round to 2 decimals for prices and ratios ($236.10, a P/E of 39.42); in \`dataPoints\` the value stays exact. For a change, write only its placeholder where the value goes (for example, {c1}), without % or $.
 - \`dataPoints\`: \`value\` is the number exactly as the tool returned it, without rounding or converting units. \`unit\`: \`USD\` for prices and price changes, \`percent\` for percentages, \`ratio\` for P/E, \`shares\` for volume. \`toolCallId\` is copied exactly from the tool result. Candle fields need the candle \`date\`. It may be empty.
 - The system adds the source and discards any data point whose \`toolCallId\`, \`field\`, and \`value\` do not match a successful tool result.`;
-
-/**
- * Aviso que `prepareStep` agrega a las instrucciones en el último paso
- * permitido, cuando ya no hay herramientas activas. Sin él, el modelo se
- * queda sin herramientas sin saber por qué.
- */
-export const STEP_LIMIT_NOTICE =
-  "Step limit reached: tools are no longer available. Answer now with the data you already obtained and list anything missing in `unavailable`.";
-
-/** `2026-11-27 (Friday)`, en UTC. */
-export function formatReferenceDate(referenceDate: Date): string {
-  const weekday = referenceDate.toLocaleDateString("en-US", {
-    weekday: "long",
-    timeZone: "UTC",
-  });
-  return `${toIsoDateString(referenceDate)} (${weekday})`;
-}
 
 export function buildMarketDataInstructions(referenceDate: Date): string {
   return INSTRUCTIONS_TEMPLATE.replace(

@@ -7,10 +7,8 @@ import {
   modelAnswerSchema,
   SOURCE_FIELDS,
 } from "@/lib/agents/market-data/output-schema";
-import {
-  buildMarketDataInstructions,
-  formatReferenceDate,
-} from "@/lib/agents/market-data/prompt";
+import { formatReferenceDate } from "@/lib/agents/core/prompt";
+import { buildMarketDataInstructions } from "@/lib/agents/market-data/prompt";
 
 /* Tarea 3.1: esquemas de la respuesta y fecha de referencia del prompt. */
 

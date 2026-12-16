@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Tool } from "ai";
 
-import type { ToolError } from "@/lib/market-data/errors";
+import type { ToolError } from "@/lib/tools/errors";
 import {
   historicalPricesResultSchema,
   isoDateSchema,
   keyMetricsResultSchema,
   quoteResultSchema,
-  tickerSchema,
   type ToolResult,
 } from "@/lib/market-data/schemas";
+import { tickerSchema } from "@/lib/tools/ticker";
 import { createFixtureSource } from "@/lib/market-data/source/fixtures";
 import type {
   MarketDataSource,

@@ -4,14 +4,18 @@ import { inspect } from "node:util";
 
 import {
   EnvError,
+  getFilingsModelId,
+  getFilingsSourceKind,
   getFinnhubEnv,
   getLangfuseEnv,
   getMarketDataModelId,
   getMarketDataSourceKind,
   getNeonGatewayEnv,
+  getSecEnv,
   getSecretValues,
   type EnvSource,
 } from "@/lib/env";
+import { createMask, REDACTED } from "@/lib/observability/tracing";
 
 // Valores centinela: si alguno aparece en un mensaje de error, el test falla.
 const SECRETS = {
@@ -19,6 +23,7 @@ const SECRETS = {
   FINNHUB_API_KEY: "SENTINEL_FINNHUB_KEY",
   LANGFUSE_PUBLIC_KEY: "pk-lf-SENTINEL_PUBLIC",
   LANGFUSE_SECRET_KEY: "sk-lf-SENTINEL_SECRET",
+  SEC_USER_AGENT: "Sentinel Person sentinel.person@example.com",
 } as const;
 
 const VALID: EnvSource = {
@@ -126,6 +131,66 @@ describe("getMarketDataSourceKind", () => {
   });
 });
 
+describe("getFilingsModelId", () => {
+  it("returns the configured model id", () => {
+    assert.equal(getFilingsModelId({ ...VALID, MODEL_FILINGS: "gpt-5-4-mini" }), "gpt-5-4-mini");
+  });
+
+  it("throws naming MODEL_FILINGS when it is missing", () => {
+    const error = captureEnvError(() => getFilingsModelId(VALID));
+    assert.deepEqual(error.problems, [{ variable: "MODEL_FILINGS", reason: "missing" }]);
+    assertNoSecrets(inspect(error));
+  });
+});
+
+describe("getFilingsSourceKind", () => {
+  it("defaults to live when unset or empty", () => {
+    assert.equal(getFilingsSourceKind({}), "live");
+    assert.equal(getFilingsSourceKind({ FILINGS_SOURCE: "  " }), "live");
+  });
+
+  it("accepts fixtures", () => {
+    assert.equal(getFilingsSourceKind({ FILINGS_SOURCE: "fixtures" }), "fixtures");
+  });
+
+  it("rejects unknown values without echoing them", () => {
+    const error = captureEnvError(() =>
+      getFilingsSourceKind({ FILINGS_SOURCE: "SENTINEL_SOURCE" }),
+    );
+    assert.deepEqual(error.problems, [{ variable: "FILINGS_SOURCE", reason: "invalid" }]);
+    assertNoSecrets(inspect(error), ["SENTINEL_SOURCE"]);
+  });
+});
+
+describe("getSecEnv", () => {
+  it("returns the trimmed user agent", () => {
+    assert.deepEqual(getSecEnv({ SEC_USER_AGENT: `  ${SECRETS.SEC_USER_AGENT} ` }), {
+      userAgent: SECRETS.SEC_USER_AGENT,
+    });
+  });
+
+  it("throws naming SEC_USER_AGENT when it is missing or blank", () => {
+    for (const source of [{}, { SEC_USER_AGENT: "   " }]) {
+      const error = captureEnvError(() => getSecEnv(source));
+      assert.deepEqual(error.problems, [{ variable: "SEC_USER_AGENT", reason: "missing" }]);
+      assert.match(error.message, /SEC_USER_AGENT \(missing\)/);
+    }
+  });
+
+  it("rejects a value without a name and an email, without echoing it", () => {
+    const invalid = [
+      "sentinel.person@example.com", // solo email
+      "Sentinel Person", // sin email
+      "Sentinel @ example", // `@` suelto, no es un email
+    ];
+    for (const value of invalid) {
+      const error = captureEnvError(() => getSecEnv({ SEC_USER_AGENT: value }));
+      assert.deepEqual(error.problems, [{ variable: "SEC_USER_AGENT", reason: "invalid" }]);
+      assertNoSecrets(inspect(error), [value, "sentinel.person", "Sentinel"]);
+    }
+  });
+});
+
 describe("getFinnhubEnv", () => {
   it("returns the api key", () => {
     assert.deepEqual(getFinnhubEnv(VALID), { apiKey: SECRETS.FINNHUB_API_KEY });
@@ -191,7 +256,11 @@ describe("getSecretValues", () => {
   it("returns the configured secret values, skipping blank ones", () => {
     assert.deepEqual(
       getSecretValues({ ...VALID, FINNHUB_API_KEY: "  " }).sort(),
-      [SECRETS.LANGFUSE_SECRET_KEY, SECRETS.NEON_AI_GATEWAY_TOKEN].sort(),
+      [
+        SECRETS.LANGFUSE_SECRET_KEY,
+        SECRETS.NEON_AI_GATEWAY_TOKEN,
+        SECRETS.SEC_USER_AGENT,
+      ].sort(),
     );
   });
 
@@ -199,5 +268,20 @@ describe("getSecretValues", () => {
     const values = getSecretValues(VALID);
     assert.ok(!values.includes(SECRETS.LANGFUSE_PUBLIC_KEY));
     assert.ok(!values.includes(String(VALID.MODEL_MARKET_DATA)));
+  });
+});
+
+describe("SEC_USER_AGENT in the tracing mask", () => {
+  it("is replaced wherever it appears in a traced value", () => {
+    const mask = createMask(getSecretValues(VALID));
+    const masked = mask({
+      data: {
+        log: `request failed with User-Agent ${SECRETS.SEC_USER_AGENT}`,
+        headers: [{ "user-agent": SECRETS.SEC_USER_AGENT }],
+      },
+    });
+    const text = JSON.stringify(masked);
+    assert.ok(!text.includes(SECRETS.SEC_USER_AGENT));
+    assert.ok(text.includes(REDACTED));
   });
 });

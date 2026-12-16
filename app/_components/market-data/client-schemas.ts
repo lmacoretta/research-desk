@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { ToolErrorCode } from "@/lib/market-data/schemas";
+import type { ToolErrorCode } from "@/lib/tools/errors";
 
 /*
  * Esquemas que necesita el cliente (Decisión 8 del design).
@@ -20,6 +20,7 @@ const TOOL_ERROR_CODES = {
   RATE_LIMITED: "RATE_LIMITED",
   ACCESS_DENIED: "ACCESS_DENIED",
   UPSTREAM_UNAVAILABLE: "UPSTREAM_UNAVAILABLE",
+  UNSUPPORTED_FILER: "UNSUPPORTED_FILER",
 } as const satisfies { [K in ToolErrorCode]: K };
 
 export const clientToolErrorSchema = z

@@ -1,12 +1,8 @@
 import "server-only";
 
-import type { ToolError } from "@/lib/market-data/errors";
-import type {
-  Endpoint,
-  IsoDate,
-  Provider,
-  Ticker,
-} from "@/lib/market-data/schemas";
+import type { ToolError } from "@/lib/tools/errors";
+import type { Endpoint, IsoDate, Provider } from "@/lib/market-data/schemas";
+import type { Ticker } from "@/lib/tools/ticker";
 
 /*
  * Contrato de una fuente de market data.
