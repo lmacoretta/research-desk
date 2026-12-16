@@ -45,6 +45,20 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Cómo se resuelve:** por ahora, nada. Si algún proveedor empieza a mandar algo sensible ahí, se filtra en `finishAgentUIStream`, que ya ve todos los chunks.
 - **Dónde:** [guía del harness, endpoint](../guias/como-funciona-el-harness.md#cómo-un-agente-se-expone-como-endpoint).
 
+### El log "duplicado" era el único con detalle
+
+- **Qué pasa:** cada error del gateway salía dos veces en el log: una con el formato propio y el `correlationId`, y otra como un dump entero del `APICallError` sin referencia, del `onError` por defecto de `ToolLoopAgent`.
+- **Cómo se nota:** antes de silenciarlo se probó qué recibe quien espera `completion`: un `NoOutputGeneratedError` sin `cause`. Las evals no leen el stream, así que ese log era su única fuente de detalle.
+- **Cómo se resuelve:** el `onError` del agente registra el error con el `correlationId`, y el stream de UI no lo vuelve a registrar. Un test comprueba que sale una sola línea. Antes de borrar un log "duplicado", ver quién más depende de él.
+- **Dónde:** `lib/agents/core/run.ts`.
+
+### Cuando los tipos se resisten, tres líneas por caso
+
+- **Qué pasa:** el plan era un `createAgent(definición)` genérico que devolviera el `ToolLoopAgent` armado. No compiló: el tipo de los settings del SDK depende de las herramientas de una forma que TypeScript no resuelve cuando son genéricas.
+- **Cómo se nota:** dos intentos sin salir, y las alternativas eran castear con `as` o perder la inferencia del mensaje de UI.
+- **Cómo se resuelve:** el harness arma todo menos las herramientas (`createAgentSettings`) y las herramientas aparte (`createAgentTools`); cada agente junta las dos en tres líneas. A veces es más sano repetir tres líneas que forzar una abstracción con aserciones.
+- **Dónde:** [guía del harness](../guias/como-funciona-el-harness.md#2-la-fábrica-construye-un-agente-nuevo-en-cada-consulta).
+
 ## Agentes y prompts
 
 ### "Billones" no es "billions"
@@ -101,6 +115,34 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Cómo se resuelve:** en Filings, la línea de la fecha va al final de las instrucciones y un test comprueba que todo lo anterior es igual para cualquier día. La fecha es solo día (sin hora), así que cambia una vez por día. En las evals no se nota, porque la fecha es fija.
 - **Dónde:** `lib/agents/filings/prompt.ts`. Market Data todavía la tiene arriba.
 
+### El modelo inventaba el `toolCallId` que tenía que citar
+
+- **Qué pasa:** la verificación pide que el modelo cite el `toolCallId` de la llamada de donde sale cada dato. Pero el ID real no le llegaba como texto que pudiera copiar, y el modelo citaba cosas como `getQuote:AAPL`.
+- **Cómo se nota:** en la primera corrida con el modelo real, el loop funcionó, pero todos los datos quedaron como "no verificado". Con un modelo simulado no se ve, porque el guion trae los IDs correctos.
+- **Cómo se resuelve:** `citable` envuelve cada herramienta con `toModelOutput` para que el modelo lea `{ toolCallId, result }`. Solo cambia lo que ve el modelo; la UI y la verificación usan el resultado original. Un mecanismo de verificación hay que probarlo con el modelo real desde temprano.
+- **Dónde:** [guía del harness](../guias/como-funciona-el-harness.md#citable-mostrarle-el-id-al-modelo).
+
+### Una coincidencia pasó como dato verificado
+
+- **Qué pasa:** el modelo calculó mal una variación (−13,27 % en vez de −13,19 %), y ese número existía en el resultado de la herramienta como la variación entre otros dos cierres. La verificación buscaba "el valor en algún lugar del resultado" y lo dejó pasar.
+- **Cómo se nota:** solo lo detectó el número esperado de la eval; la cita era real.
+- **Cómo se resuelve:** cada dato nombra la ruta exacta del campo (`field`, y `date` en las velas) y el servidor lee esa celda. Además, las variaciones las calcula el servidor: el modelo solo elige los dos cierres.
+- **Dónde:** [guía de Market Data](../guias/como-funciona-market-data.md#6-citas-con-ruta-de-campo).
+
+### Un valor de relleno con una cita real
+
+- **Qué pasa:** con una métrica en `null`, el modelo puso −1 o 0 como valor y citó la llamada correcta. La cita existía y era del mismo ticker, así que la verificación lo aceptaba.
+- **Cómo se nota:** en la primera corrida de evals, el caso `missing-metric` falló con un número que no existe.
+- **Cómo se resuelve:** si el campo citado vino en `null`, el servidor saca el dato y lo lista como no disponible ("el proveedor no informa este dato"). En el esquema, `value` no es nullable: un dato que falta se omite.
+- **Dónde:** [guía de Market Data](../guias/como-funciona-market-data.md#7-verifysources-el-servidor-comprueba).
+
+### El límite era el modelo, no el prompt
+
+- **Qué pasa:** con `gpt-5-4-nano`, `unknown-ticker` falló 3 de 3: el modelo decidía que "ZZZZ" no tenía formato válido y no consultaba, aunque el prompt se lo prohibía.
+- **Cómo se nota:** un A/B con nano, cambiando solo el texto del prompt, dio 1/5 con el anterior y 3/5 con el actual. Ningún prompt lo resolvía.
+- **Cómo se resuelve:** `gpt-5-4-mini` pasó 3 de 3, a unas 2,6 veces el costo. La otra enseñanza: una regla en el prompt no garantiza un comportamiento; el esquema sí. La fecha de las velas dejó de faltar cuando el esquema la exigió.
+- **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md#market-data-de-nano-a-mini).
+
 ## Herramientas y caché
 
 ### Una caché dentro de la herramienta dura una sola consulta
@@ -131,6 +173,56 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Cómo se resuelve:** el esquema solo rechaza lo imposible, y el caso dudoso se decide con el dataset, que conoce el cierre real de cada año.
 - **Dónde:** [add-filings-agent, sección 5](add-filings-agent/5-herramienta-getfinancials.md).
 
+### Un fixture recortado puede borrar la trampa que se quiere probar
+
+- **Qué pasa:** al recortar los JSON de la SEC, la tentación es dejar solo lo que se usa. Pero entonces los señuelos desaparecen, y un test de "se ignoran los `DEF 14A`" sobre un fixture sin `DEF 14A` pasa siempre, aunque el filtro no exista.
+- **Cómo se nota:** no se nota: el test pasa. Apareció al buscar el señuelo en AMD, que no tiene ningún `DEF 14A`; SOFI y ELF sí, con la misma ganancia neta anual que el 10-K y presentada después.
+- **Cómo se resuelve:** el script de recorte conserva una lista de señuelos y falla si falta alguno, y `fixtures.test.ts` la vuelve a verificar sobre los archivos del repo.
+- **Dónde:** [guía de Filings, fixtures y señuelos](../guias/como-funciona-filings-sec.md#3-fixtures-y-señuelos).
+
+### Los errores de etiqueta no se ven en los tests
+
+- **Qué pasa:** todos los tests pasaban, y los ingresos de OSCR (una aseguradora) daban 6,3 M en vez de 5.139,3 M: la etiqueta de contratos con clientes solo trae sus comisiones.
+- **Cómo se nota:** recién al correr la normalización en vivo sobre diez empresas que no estaban en los fixtures y poner al lado las etiquetas no elegidas. Esa misma validación encontró el `>` que tenía que ser `>=` en la carátula de JPM y el CIK que NU manda como texto.
+- **Cómo se resuelve:** `Revenues` pasa primero en la plantilla `standard`. En general: probar la normalización con datos que no se usaron para escribirla.
+- **Dónde:** [guía de Filings, las trampas](../guias/como-funciona-filings-sec.md#5-las-trampas-con-sus-números-reales) y la Decisión 17 del design de `add-filings-agent`.
+
+### Un limitador se juzga por el peor segundo
+
+- **Qué pasa:** la SEC pide no pasar de 10 pedidos por segundo. Un token bucket de capacidad 5 que se rellena a 5 por segundo promedia 5, pero después de un rato quieto salen 5 de golpe y, antes de que pase un segundo, 4 o 5 más del relleno: 9 o 10.
+- **Cómo se resuelve:** capacidad 1. Nunca salen más de 5 en un segundo, y los pedidos simultáneos salen en fila, cada 200 ms.
+- **Dónde:** [guía de Filings, el limitador](../guias/como-funciona-filings-sec.md#el-limitador-un-balde-de-fichas).
+
+## Tracing y dependencias
+
+### Con varios bundles, solo `globalThis` es único
+
+- **Qué pasa:** Next compila `instrumentation.ts` y cada route en bundles distintos, así que `tracing.ts` puede evaluarse dos veces y cada copia tiene sus propias variables de módulo. `registerTelemetry` hace `push` sin deduplicar.
+- **Cómo se nota:** cada span saldría duplicado en Langfuse.
+- **Cómo se resuelve:** el estado vive en `globalThis` con una clave `Symbol.for(...)` y `setupTracing()` es idempotente. Antes de decir "se registra una sola vez", mirar dónde vive el estado.
+- **Dónde:** [guía de tracing](../guias/como-funciona-el-tracing.md#4-estado-en-globalthis).
+
+### El nombre de una observación es una API
+
+- **Qué pasa:** el AI SDK nombra los spans `invoke_agent gpt-5-4-nano` y `chat gpt-5-4-nano`. El modelo se cambia por variable de entorno.
+- **Cómo se nota:** cualquier filtro, dashboard o evaluador de Langfuse que apunte a ese nombre se rompe en silencio al cambiar el modelo.
+- **Cómo se resuelve:** un `SpanProcessor` que corre antes que el de Langfuse reemplaza el modelo por el id del agente. El modelo ya es un atributo de cada generation.
+- **Dónde:** [guía de tracing](../guias/como-funciona-el-tracing.md#5-los-spanprocessor).
+
+### Dos copias del mismo paquete
+
+- **Qué pasa:** un paquete fija una dependencia con versión exacta (`@opentelemetry/sdk-trace-node` → `core` 2.12.0) y otro la pide como peer con rango (`@langfuse/otel`, que npm resolvió a 2.12.1). npm instala las dos.
+- **Cómo se nota:** todo funciona, y `tsc` no se queja. El riesgo aparece en runtime: un `instanceof` entre copias da `false` y el estado de módulo no se comparte. Se ve con `npm ls`.
+- **Cómo se resuelve:** alinear versiones (subir `sdk-trace-node` a la misma patch). Para un conflicto de peers, buscar la intersección de rangos de todos los paquetes que comparten la dependencia; `--legacy-peer-deps` esconde el conflicto y deja un árbol inválido.
+- **Dónde:** [guía de tracing](../guias/como-funciona-el-tracing.md#10-una-sola-copia-de-opentelemetry).
+
+### Pasar un `resource` reemplaza al de por defecto
+
+- **Qué pasa:** `NodeTracerProvider` no lee `OTEL_SERVICE_NAME`. Y si se le pasa un `resource`, reemplaza al default en lugar de combinarse.
+- **Cómo se nota:** `service.name` sale como `unknown_service:<ruta de node>`, o se pierden los atributos `telemetry.sdk.*`.
+- **Cómo se resuelve:** `defaultResource().merge(resourceFromAttributes({ "service.name": … }))`.
+- **Dónde:** [guía de tracing](../guias/como-funciona-el-tracing.md#3-setuptracing-e-instrumentationts).
+
 ## Next.js
 
 ### Un route handler no se puede testear directo si usa `after`
@@ -139,6 +231,13 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Cómo se nota:** un test que importa el `POST` de `app/api/.../route.ts` y le manda un `Request` falla antes de llegar al handler.
 - **Cómo se resuelve:** el handler se arma con una fábrica en `lib/` (`createFilingsRoute`) que acepta `run` y `scheduleAfterResponse`. La ruta queda en `export const POST = createFilingsRoute()`, y los tests usan la fábrica con sus reemplazos.
 - **Dónde:** [guía del harness, endpoint](../guias/como-funciona-el-harness.md#el-archivo-de-la-ruta-es-una-línea).
+
+### El build iba a meter `.env.local` en el deploy
+
+- **Qué pasa:** la fuente de fixtures arma su directorio con `path.resolve(options.rootDir ?? …)`. Como esa ruta puede ser cualquier cosa, Turbopack no puede acotar qué archivos lee y traza todo el proyecto, `.env.local` incluido, en el output del servidor.
+- **Cómo se nota:** un aviso de `npm run build`, que apareció recién cuando el route importó la fuente. El `.nft.json` del route lo confirma.
+- **Cómo se resuelve:** `/*turbopackIgnore: true*/` en esa expresión. Los JSON de la ruta por defecto siguen en el trace porque la ruta es estática. Los avisos del build sobre el trace no son ruido.
+- **Dónde:** [guía de configuración y seguridad](../guias/configuracion-y-seguridad.md#7-turbopackignore-y-el-trace-del-build).
 
 ## Entorno
 
@@ -162,6 +261,19 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Dónde:** [add-filings-agent, sección 5](add-filings-agent/5-herramienta-getfinancials.md).
 
 ## Evals, gateway y Langfuse
+
+### Un refactor "sin cambios" se prueba con una línea de base por caso
+
+- **Qué pasa:** al llevar Market Data al harness compartido, "las evals siguen dando 10/10" no alcanzaba: un caso puede bajar y otro subir con el mismo total.
+- **Cómo se resuelve:** antes del refactor, tres corridas de evals guardadas en una tabla **por caso**. Después, las mismas tres corridas comparadas caso por caso, los tests existentes sin tocar ningún valor esperado (solo imports) y tests nuevos para lo que no estaba cubierto, corridos primero contra el código viejo.
+- **Dónde:** [guía del harness](../guias/como-funciona-el-harness.md) y la tarea 2 de `add-filings-agent`.
+
+### Las evals con fixtures no prueban el plan del proveedor
+
+- **Qué pasa:** las evals de Market Data daban 10/10 con fixtures, incluidas las preguntas de precios históricos.
+- **Cómo se nota:** la primera prueba en vivo mostró que Finnhub responde 403 a `/stock/candle` con el plan gratuito. El agente lo manejó bien (no inventó cierres y lo reportó como no disponible), pero en vivo no hay históricos.
+- **Cómo se resuelve:** al menos un recorrido en vivo por el endpoint antes de cerrar un cambio. Para tener históricos reales hay que cambiar de plan o de proveedor.
+- **Dónde:** [guía de Market Data](../guias/como-funciona-market-data.md#2-finnhub-y-sus-rarezas).
 
 ### Langfuse Cloud ya no tiene `GET /api/public/traces`
 
