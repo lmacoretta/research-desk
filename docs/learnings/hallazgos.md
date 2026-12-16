@@ -88,6 +88,13 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Cómo se resuelve:** por ahora, la revisión a mano que pide la 8.3. Un check determinista que busque "ingreso neto" en el `summary` lo atraparía siempre.
 - **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md) y la Decisión 15 del design.
 
+### Un test del prompt no prueba que el modelo cumpla la regla
+
+- **Qué pasa:** varios escenarios del spec de Filings son de comportamiento del modelo: no llamar herramientas fuera de dominio, no calcular un crecimiento compuesto, explicar los períodos anteriores al historial, listar un crecimiento sobre una pérdida, reintentar una sola vez un input rechazado. Para cada uno hay un test que comprueba que **la regla está escrita** en el prompt y, a veces, uno con modelo simulado que comprueba que el harness lo permite. Ninguno tiene un caso de eval con el modelo real.
+- **Cómo se nota:** en la revisión de specs de la 9.4. `elf-fiscal-quarter` y `non-gaap-segment` mostraron que una regla escrita en el prompt puede no cumplirse 0 de 3 veces.
+- **Cómo se resuelve:** si una regla importa, que tenga su caso de eval. Un test del prompt solo cuida que nadie la borre.
+- **Dónde:** [guía de Filings](../guias/como-funciona-filings-sec.md) y la tarea 9.4 de `add-filings-agent`.
+
 ### Lo que cambia en el prompt va al final
 
 - **Qué pasa:** la caché de prompts del proveedor reutiliza solo el **prefijo** idéntico. Una línea que cambia (la fecha de referencia) arriba de todo invalida todo lo que viene después.
@@ -161,6 +168,20 @@ Trampas que encontré trabajando en el proyecto y que pueden volver a aparecer e
 - **Qué pasa:** el endpoint de traces devuelve 410 desde el 2026-11-16.
 - **Cómo se resuelve:** usar `GET /api/public/v2/observations`, con `fields` (`core,basic,io,usage,model`), `fromStartTime`, `toStartTime` y `environment=eval`. La traza de una consulta es su observación raíz (`answer-filings-question`), y cada llamada al modelo es una observación `GENERATION` con su uso de tokens.
 - **Dónde:** [guía de evals](../guias/como-funcionan-las-evals.md).
+
+### Una traza de eval no dice nada del User-Agent de la SEC
+
+- **Qué pasa:** las evals usan fixtures, así que nunca se lee `SEC_USER_AGENT` ni sale un pedido a la SEC. Que no aparezca en sus trazas es trivial. Además, `scripts/try-filings-agent.ts` no configura el tracing (solo lo hacen `scripts/eval.ts` e `instrumentation.ts`), así que las consultas en vivo del script no llegan a Langfuse.
+- **Cómo se nota:** en la 9.3 no había ninguna traza de Filings con `dataSource: sec`: todas eran del entorno `eval`.
+- **Cómo se resuelve:** para revisar una traza en vivo, hacer la consulta por `next dev` con `FILINGS_SOURCE=live`. Lo que sí garantiza hoy que el User-Agent no se filtra son los tests de `sec.test.ts` (ni en el log ni en el resultado) y la máscara de `SECRET_ENV_VARS` en el tracing.
+- **Dónde:** tarea 9.3 de `add-filings-agent`.
+
+### La API de observaciones corta en `limit` sin avisar
+
+- **Qué pasa:** `GET /api/public/v2/observations` devuelve como mucho `limit` resultados, del más nuevo al más viejo, y el resto queda en otra página.
+- **Cómo se nota:** con `limit=100` y una ventana de una semana, las 100 raíces eran de las evals de ese día, y parecía que no había trazas de otros entornos.
+- **Cómo se resuelve:** acotar la ventana (`fromStartTime`, `toStartTime`), filtrar por `environment` o seguir la paginación de `meta`. Para contar o sumar costos, verificar que el total de resultados sea menor que `limit`.
+- **Dónde:** tarea 9.3 de `add-filings-agent`.
 
 ### El gateway nombra el modelo con el prefijo `system.ai.`
 

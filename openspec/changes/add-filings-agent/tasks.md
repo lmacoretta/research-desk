@@ -181,10 +181,14 @@ Cada tarea empieza por sus tests (fallan antes del cambio) y termina con lint, t
 
 ## 9. Verificación integral
 
-- [ ] 9.1 Correr `npm run lint`, `npx tsc --noEmit`, `npm test` y `npm run build` sin errores
-- [ ] 9.2 Correr 3 veces `npm run eval` (los dos agentes) sobre el código final y verificar que cada conjunto cumple el criterio de aceptación y que el reporte informa 0 requests a `finnhub.io` y a `sec.gov`
-- [ ] 9.3 Revisar un trace de cada agente en Langfuse (si está configurado) y verificar que no aparecen `SEC_USER_AGENT`, tokens ni headers, y que los nombres de trace son `answer-market-data-question` y `answer-filings-question`
-- [ ] 9.4 Revisar las specs del cambio contra el código final (cada requisito con su test o caso de eval) y escribir `docs/learnings/add-filings-agent/9-verificacion-integral.md`; verificar el link en el README
+- [x] 9.1 Correr `npm run lint`, `npx tsc --noEmit`, `npm test` y `npm run build` sin errores
+- [x] 9.2 Correr 3 veces `npm run eval` (los dos agentes) sobre el código final y verificar que cada conjunto cumple el criterio de aceptación y que el reporte informa 0 requests a `finnhub.io` y a `sec.gov`
+  - Nota (2026-12-16): con `gpt-5-4-mini` (Market Data) y `gpt-6-1-terra` (Filings), las 3 corridas dieron 10/10 y 14/14, con 0 requests a `finnhub.io` y a `sec.gov`. Costo según Langfuse: 0,130 USD. El resumen de `sofi-net-income-term` dice "La ganancia neta (net income)" en las 3.
+- [x] 9.3 Revisar un trace de cada agente en Langfuse (si está configurado) y verificar que no aparecen `SEC_USER_AGENT`, tokens ni headers, y que los nombres de trace son `answer-market-data-question` y `answer-filings-question`
+  - Nota (2026-12-16): se revisó una traza de cada agente de la corrida 1 de la 9.2 (entorno `eval`, 7 observaciones cada una): ningún valor de `NEON_AI_GATEWAY_TOKEN`, `FINNHUB_API_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_PUBLIC_KEY` ni `SEC_USER_AGENT` (tampoco su email), y ninguna clave o texto `authorization`, `x-finnhub-token`, `user-agent`, `bearer` o `cookie`. Las trazas son de fixtures: no hay ninguna traza de Filings en vivo, porque `scripts/try-filings-agent.ts` no configura el tracing (hallazgo).
+- [x] 9.4 Revisar las specs del cambio contra el código final (cada requisito con su test o caso de eval) y escribir `docs/learnings/add-filings-agent/9-verificacion-integral.md`; verificar el link en el README
+  - Nota (pedido del usuario el 2026-12-16): en lugar de `9-verificacion-integral.md`, se escribió la guía `docs/guias/como-funciona-filings-sec.md`, con el estilo de las guías: la SEC y XBRL, cómo se traen los datos, fixtures y señuelos, la normalización como planilla, las trampas con sus números reales, `getFinancials` y la vista del modelo, la verificación de Filings, las evals y la elección del modelo. Tiene link en `docs/guias/README.md` y en `docs/learnings/add-filings-agent/README.md`, y lo encontrado se sumó a `docs/learnings/hallazgos.md`.
+  - Nota (2026-12-16): cada requisito de las cinco specs tiene un test o un caso de eval. Cinco escenarios de comportamiento del modelo en `filings-agent` (fuera de dominio, crecimiento compuesto, períodos fuera del historial, crecimiento no calculable y reintento ante un input rechazado) solo tienen un test del prompt o del modelo simulado, sin caso de eval con el modelo real.
 
 ## Workflow follow-up
 
