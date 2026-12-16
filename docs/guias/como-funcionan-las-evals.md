@@ -142,7 +142,7 @@ Tres corridas también separan un problema real de uno ocasional. En la 8.3, `no
 
 ### Las evals también sirven para elegir el modelo
 
-Las mismas 3 corridas, con `MODEL_FILINGS` pasado en el shell, compararon modelos sobre el mismo código, en dos rondas:
+En Filings, las mismas 3 corridas, con `MODEL_FILINGS` pasado en el shell, compararon modelos sobre el mismo código, en dos rondas:
 
 | | `gpt-5-4-mini` | `gpt-5-4` | `gpt-6-sol` | `gpt-6-1-terra` |
 |---|---|---|---|---|
@@ -154,6 +154,29 @@ Las mismas 3 corridas, con `MODEL_FILINGS` pasado en el shell, compararon modelo
 Se eligió `gpt-6-1-terra`: pasa todo, cuesta casi lo mismo que el mini y fue el más consistente en la revisión a mano, a cambio de algo más de un segundo por pregunta. Las dos últimas columnas son de la segunda ronda (con la fecha al final del prompt), así que su latencia no se compara exacto con las primeras. El detalle está en la Decisión 15 del design de `add-filings-agent`.
 
 Los checks no lo ven todo: en una corrida, `gpt-6-sol` escribió "La ganancia neta (ingreso neto)", con el término prohibido. El check pasó porque citó `netIncome`; solo la lectura a mano lo encontró.
+
+### Market Data: de nano a mini
+
+Market Data empezó con `gpt-5-4-nano`, el modelo más barato. Después de cambiar el esquema y el prompt por lo que habían mostrado las evals (citas con ruta de campo, `changes` y marcadores; ver [Cómo funciona Market Data](como-funciona-market-data.md#6-citas-con-ruta-de-campo)), tres corridas dieron **10/10, 8/10 y 8/10**. Las fallas se fueron corrigiendo en el esquema, hasta que quedó una que no cedía: con nano, **`unknown-ticker` fallaba 3 de 3**. El modelo decidía por su cuenta que "ZZZZ" no tenía formato válido y no llamaba a la herramienta. No inventaba datos, pero le daba al usuario un motivo falso, a veces como si hubiera consultado.
+
+Antes de culpar al prompt, se comparó: un **A/B con nano**, con el mismo arnés y solo el texto del prompt cambiado, dio 1/5 con el prompt anterior y 3/5 con el actual. La regla explícita "si cumple el formato, llamá a la herramienta" ya estaba y no alcanzaba. El límite era el modelo, no el prompt.
+
+Con las mismas 3 corridas sobre el mismo código:
+
+| | `gpt-5-4-nano` | `gpt-5-4-mini` |
+|---|---|---|
+| Aciertos por corrida | 9/10 · 9/10 · 9/10 | 10/10 · 10/10 · 10/10 |
+| `unknown-ticker` | 0/3 | 3/3 |
+| Criterio de aceptación | No cumple | Cumple |
+| Costo por corrida (Langfuse, con caché) | 0,0067 USD | 0,0172 USD (≈ 2,6 veces) |
+| Tiempo por corrida (10 casos) | ≈ 26 s | ≈ 28 s |
+
+Se eligió **`gpt-5-4-mini`**. Se descartó seguir con nano y corregir desde el servidor (reemplazar el motivo cuando el modelo responde sin llamar a ninguna herramienta): taparía el motivo falso, pero el modelo seguiría sin consultar, y la regla dependería de detectar tickers en texto libre. El detalle está en la decisión de modelo del design de `add-market-data-agent` (archivado en `openspec/changes/archive/2026-12-02-add-market-data-agent/`).
+
+Dos cosas que dejó esta comparación:
+
+- **Una regla en el prompt no garantiza un comportamiento; el esquema sí.** Mientras la fecha de las velas era opcional en el esquema, el modelo citaba cierres sin fecha. Cuando el esquema la exigió, dejó de pasar. La regla del ticker, que solo puede estar en el prompt, no cambió nada con nano.
+- **Un ejemplo entre comillas en un prompt es una frase lista para copiar:** el modelo puede devolverla tal cual, en inglés, en una conversación en español. Los ejemplos del prompt ("no data for this ticker") pasaron a describir la causa, y un test comprueba que no vuelvan.
 
 ## Los casos de Filings y la trampa de cada uno
 
